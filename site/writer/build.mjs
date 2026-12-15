@@ -42,7 +42,7 @@ export async function buildWriter(){
   const shared={absWorkingDir:root,bundle:true,format:'esm',target:['chrome120','safari17.4','firefox128'],minify:true,legalComments:'eof',metafile:true}
   const results=await Promise.all([
     build({...shared,entryPoints:['writer/app.js'],outdir:target,splitting:true,chunkNames:'chunks/[name]-[hash]',
-      define:{__TEX_ARCHIVES__:JSON.stringify(archives),__STARTERS__:JSON.stringify(seeds),__PUBLIC_ORIGIN__:JSON.stringify(process.env.SITE_URL||'')}}),
+      define:{__TEX_ARCHIVES__:JSON.stringify(archives),__STARTERS__:JSON.stringify(seeds),__PUBLIC_ORIGIN__:JSON.stringify(process.env.SITE_URL||''),__PH_EVENTS__:JSON.stringify(process.env.CF_EVENTS==='1')}}),
     build({...shared,entryPoints:['writer/engine.js'],outfile:target+'engine.js'}),
   ])
   const packages = new Set(['lucide'])
@@ -65,7 +65,7 @@ export async function buildWriter(){
     writeFile(target+'credits.txt',credits.join('\n')),
     cp(root+'node_modules/pdfjs-dist/build/pdf.worker.min.mjs',target+'pdf.worker.min.mjs'),
     cp(root+'writer/papers/',target+'papers/',{recursive:true}),
-    writeFile(target+'writer.css',await readFile(root+'writer/writer.css','utf8')+'\n'+await readFile(root+'writer/workspace.css','utf8')),
+    writeFile(target+'writer.css',(await Promise.all(['writer','workspace','feedback'].map(name=>readFile(root+'writer/'+name+'.css','utf8')))).join('\n')),
     writeFile(root+'dist/_headers',(await readFile(root+'writer/headers.txt','utf8'))
       .replace('%%ARCHIVES%%',archives.map(a=>a.url+'\n  Cache-Control: public, max-age=31536000, immutable').join('\n')))
   ])

@@ -11,6 +11,7 @@ function fixture(file) {
   db.exec(readFileSync(new URL('./analytics/' + file, import.meta.url), 'utf8'))
   return {
     prepare(sql) { return { bind: (...args) => ({ run: () => db.prepare(sql).run(...args) }) } },
+    batch: statements => statements.map(statement => statement.run()),
     all: sql => db.prepare(sql).all(),
   }
 }

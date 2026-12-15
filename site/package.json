@@ -7,6 +7,7 @@
     "test": "node --test",
     "build": "node --env-file-if-exists=.env build.mjs",
     "pages": "node --env-file=.env build.mjs --pages",
+    "funnel": "node analytics/dashboard.mjs",
     "report": "npx --yes wrangler@4.173.1 d1 execute paperharbor-events --remote --command=\"$(cat analytics/report.sql)\"",
     "signups": "npx --yes wrangler@4.173.1 d1 execute paperharbor-waitlist --remote --command=\"SELECT cohort, kind, plan, count(*) AS requests FROM requests GROUP BY cohort, kind, plan ORDER BY cohort, kind, plan\"",
     "accounts": "npx --yes wrangler@4.173.1 d1 execute paperharbor-waitlist --remote --command=\"SELECT date(created_at) AS utc_day, cohort, count(*) AS editor_accounts FROM account_users GROUP BY utc_day, cohort ORDER BY utc_day DESC LIMIT 60\""

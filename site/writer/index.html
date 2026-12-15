@@ -35,6 +35,8 @@
         <button id="emailSettings" hidden>Verify email<i data-icon="mail"></i></button>
         <button id="keySettings">Recovery key<i data-icon="key-round"></i></button>
         <button id="accountBackups">Backups<i data-icon="archive"></i></button>
+        <a href="/?from=writer#pricing" target="_blank" rel="noopener" data-writer-plans aria-label="Hosting plans and pricing (opens in a new tab)">Hosting plans &amp; pricing<i data-icon="arrow-up-right"></i></a>
+        <button type="button" id="accountFeedback" aria-controls="downloadFeedback">Give feedback<i data-icon="message-square"></i></button>
         <a href="/write/credits.txt" target="_blank" rel="noopener">Open source <i data-icon="arrow-up-right"></i></a>
         <button id="logout">Log out <i data-icon="log-out"></i></button>
         <span role="alert" id="logoutMessage"></span>
@@ -117,6 +119,27 @@
           </section>
         </div>
         <div id="alert" role="alert" hidden><i data-icon="circle-alert"></i><span></span><button id="jump" hidden></button><button id="retry">Retry</button></div>
+        <section id="downloadFeedback" aria-label="Feedback and hosting plans" hidden>
+          <div class="feedbackBar">
+            <button type="button" id="feedbackOpen" aria-expanded="false" aria-controls="feedbackQuestion"><i data-icon="message-square"></i>Give feedback</button>
+            <p id="feedbackThanks" tabindex="-1" hidden>Thanks for your feedback.</p>
+            <div class="feedbackPlans">
+              <span>Cloud backup and collaboration are planned.</span>
+              <a href="/?from=writer#pricing" target="_blank" rel="noopener" data-writer-plans aria-label="Hosting plans and pricing (opens in a new tab)">Plans &amp; pricing<i data-icon="arrow-up-right"></i></a>
+            </div>
+            <button type="button" id="feedbackDismiss" aria-label="Dismiss feedback" title="Dismiss feedback"><i data-icon="x"></i></button>
+          </div>
+          <div id="feedbackQuestion" hidden>
+            <p id="feedbackStatus" role="status">What worked or could be better?</p>
+            <div class="feedbackChoices" role="group" aria-label="Feedback options" aria-describedby="feedbackStatus">
+              <button type="button" data-feedback="useful">It was useful</button>
+              <button type="button" data-feedback="compile">Compiling</button>
+              <button type="button" data-feedback="import">Importing</button>
+              <button type="button" data-feedback="layout">Editor layout</button>
+              <button type="button" data-feedback="other">Other</button>
+            </div>
+          </div>
+        </section>
         <div class="bottom">
           <span id="local"><i data-icon="monitor"></i> <span>Files stay in this browser</span></span>
           <div class="safety" hidden id="safety">

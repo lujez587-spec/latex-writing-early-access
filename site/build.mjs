@@ -1,4 +1,5 @@
 import {buildWriter} from './writer/build.mjs';
+import { build } from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 
 const src = new URL('./src/', import.meta.url);
@@ -14,7 +15,7 @@ const styles = siteStyles.replace('url("./newsreader-hero.woff2")', `url("data:f
 const faqs = [
   {
     question: 'Can I use PaperHarbor today?',
-    answer: 'Yes. Preview a paper, then create a free account to write LaTeX and download a PDF. Your drafts stay in this browser. Cloud sync and shared editing are on the hosting waitlist.',
+    answer: 'Yes. Open a .tex file or small project ZIP to preview the PDF before signing up. Use a free account to edit, save locally and download your PDF or source. Some packages and complex projects may need a full TeX installation. Cloud sync and shared editing are on the hosting waitlist.',
   },
   {
     question: 'Will self-hosting stay free?',
@@ -32,9 +33,13 @@ const faqs = [
     question: 'Where would my data be stored?',
     answer: 'Your current browser compiles and saves your papers. Before switching devices or clearing site data, go to My papers → Backups and download a copy. Cloudflare stores your account email and password verifier. Postmark delivers verification and password reset codes. Self-hosted papers would stay on your own infrastructure.',
   },
+  ...(process.env.CF_EVENTS==='1' ? [{
+    question: 'What does PaperHarbor measure?',
+    answer: 'We count visits, editing steps, PDF results, plan choices and optional feedback. A random visit code links steps for up to 30 minutes of inactivity. These records include a device category and traffic source, never your paper, filename, email or compiler log. We remove step records older than 35 days as new visits arrive. We skip this tracking when your browser sends Do Not Track or Global Privacy Control. We keep contact requests separately.',
+  }] : []),
   {
     question: 'How much does PaperHarbor cost?',
-    answer: 'The browser editor is free. For team hosting, the current estimates are free software for self-hosting, a free managed plan, $6–8 per month for Solo, $12 per person per month for Team, and €500–1,500 per year for Private. Plans and prices are provisional.',
+    answer: 'The browser editor is free. We propose free self-hosted software and a free managed plan, $7 per month for Solo, $12 per person per month for Team, and €500–1,500 per year for Private. Joining the waitlist does not commit you to a purchase.',
   },
   {
     question: 'How is this related to Overleaf Server Pro?',
@@ -306,7 +311,7 @@ const home = await page('index.html', './', homeUrl, {
   WAITLIST_DISABLED: form ? '' : 'disabled',
   WAITLIST_MESSAGE: form ? '' : 'Waitlist sign-ups will open once the form is connected.',
   WAITLIST_PRIVACY: nativeList
-    ? '<p class="privacy">We store your email, plan and sign-up source privately on Cloudflare for beta updates or a reply to your inquiry. Reply to any update to opt out. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare privacy policy</a></p>'
+    ? '<p class="privacy">We keep your email, plan, source and optional answers on Cloudflare to send beta updates or reply to your inquiry. <a href="mailto:hello@paperharbor.org">Contact us</a> to opt out or remove your request.</p>'
     : form
     ? '<p class="privacy">By submitting, you agree to receive project updates or a reply to your inquiry. Formspree processes your email, plan and sign-up source. Reply to any update to opt out. <a href="https://formspree.io/legal/privacy-policy/">Formspree privacy policy</a></p>'
     : '',
@@ -331,7 +336,7 @@ await Promise.all([
 ]);
 await mkdir(new URL(articlePath, dist), { recursive: true });
 await Promise.all([
-  writeFile(new URL('_routes.json', dist), JSON.stringify({ version: 1, include: ['/api/account', metrics && '/api/event', nativeList && '/api/waitlist'].filter(Boolean), exclude: [] })),
+  writeFile(new URL('_routes.json', dist), JSON.stringify({ version: 1, include: ['/api/account', metrics && '/api/event', metrics && '/api/journey', nativeList && '/api/waitlist'].filter(Boolean), exclude: [] })),
   cp(new URL('assets/', src), new URL('assets/', dist), { recursive: true }),
   writeFile(new URL('index.html', dist), home),
   writeFile(new URL(`${articlePath}index.html`, dist), article),
@@ -340,6 +345,8 @@ await Promise.all([
     ? writeFile(new URL('sitemap.xml', dist), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${escapeHtml(homeUrl)}</loc></url><url><loc>${escapeHtml(articleUrl)}</loc></url></urlset>\n`)
     : rm(new URL('sitemap.xml', dist), { force: true }),
 ]);
+await build({entryPoints:[new URL('assets/site.js',src).pathname],bundle:true,format:'iife',minify:true,
+  target:['chrome110','safari16','firefox115'],outfile:new URL('assets/site.js',dist).pathname});
 await buildWriter();
 if (siteOrigin === 'https://paperharbor.org') {
   // Never move old /write/ sessions automatically. IndexedDB is origin-scoped.

@@ -1,0 +1,87 @@
+#accountMenu {
+  max-height: calc(var(--usable-height, 100dvh) - 86px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#downloadFeedback {
+  flex: none;
+  background: var(--pale);
+  border-top: 1px solid var(--line);
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.feedbackBar, .feedbackPlans, .feedbackChoices {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.feedbackBar {
+  padding-inline: 12px 8px;
+  min-height: 38px;
+}
+
+.feedbackPlans {
+  justify-content: flex-end;
+  margin-left: auto;
+  gap: 14px;
+}
+
+.feedbackBar .icon { width: 16px; height: 16px; }
+
+#feedbackOpen, .feedbackPlans a, #feedbackDismiss {
+  min-height: 34px;
+  padding-inline: 6px;
+  gap: 5px;
+  color: var(--blue);
+  border-radius: 6px;
+}
+
+#feedbackDismiss { min-width: 34px; color: var(--quiet); }
+
+#feedbackQuestion {
+  display: flex;
+  flex-direction: column;
+  max-height: clamp(81px, calc(var(--usable-height, 100dvh) - 295px), 9rem);
+  padding: 3px 18px 10px;
+}
+
+#feedbackStatus { flex: none; margin: 4px 0 5px; color: var(--ink); font-weight: 600; }
+#feedbackThanks { color: var(--ink); margin-left: 6px; font-weight: 600; }
+#feedbackThanks:focus-visible { outline: 2px solid #4182ee; outline-offset: 3px; }
+#feedbackStatus.failed { color: #a23218; }
+
+.feedbackChoices {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.feedbackChoices button {
+  min-height: 31px;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: var(--ink);
+}
+
+#downloadFeedback :is(button, a):not([aria-disabled=true]):hover { background: #eaf2ff; color: var(--blue); }
+#downloadFeedback :is(button, a):focus-visible { outline-offset: -2px; }
+.feedbackChoices button[aria-disabled=true] { color: var(--quiet); cursor: default; }
+
+@media (max-width: 766px) {
+  .feedbackBar { padding-inline: 8px 4px; gap: 3px; }
+  .feedbackPlans span { display: none; }
+  #feedbackQuestion { padding-inline: 12px; }
+}
+
+@media (pointer: coarse) {
+  #feedbackOpen, .feedbackPlans a, #feedbackDismiss, .feedbackChoices button { min-height: 44px; }
+  #feedbackDismiss { min-width: 44px; }
+}

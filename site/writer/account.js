@@ -39,7 +39,7 @@ function reveal(input,shown){
   el('reveal').setAttribute('aria-label',shown?'Hide password':'Show password')
 }
 
-export function authDialog(){
+export function authDialog(record=()=>{}){
   const dialog=el('auth'),form=el('credentials'),email=el('address'),pass=el('pass')
   const token=el('token'),submit=el('submit'),error=el('accountError')
   let intent,go,resolve,busy=false,revision=0
@@ -52,6 +52,7 @@ export function authDialog(){
     if(field){field.setAttribute('aria-invalid','true');focus(field)}
   }
   function paint(mode){
+    if(mode==='register'&&dialog.open)record('signup_view')
     intent=mode
     const login=mode==='login',create=mode==='register',ask=mode==='request',key=mode==='key',code=mode==='code'
     reset()
@@ -139,6 +140,7 @@ export function authDialog(){
       const {user}=await call({action:claim?'login':mode,email:address,proof})
       if(ticket!==revision)return
       if(!user?.id||(await session())?.id!==user.id)throw new Error('cookies')
+      if(!claim)record(mode==='register'?'signup_complete':'login_complete')
       if(ticket===revision)close(user)
     }catch(err){
       if(ticket!==revision)return
@@ -154,6 +156,7 @@ export function authDialog(){
     reveal(pass,false)
     paint(mode)
     dialog.showModal()
+    if(mode==='register')record('signup_view')
     focus(email)
   })
 }

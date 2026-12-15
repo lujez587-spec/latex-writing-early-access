@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Overleaf Alternatives for Research Teams | PaperHarbor</title>
-  <meta name="description" content="Looking for Overleaf alternatives for your lab? Write LaTeX and compile a PDF in your browser for free. Compare self-hosted and managed options for your team.">
-  <meta property="og:title" content="Overleaf Alternatives for Research Teams | PaperHarbor">
-  <meta property="og:description" content="Explore PaperHarbor’s proposed managed and self-hosted LaTeX plans for writing papers with coauthors.">
+  <title>Overleaf Alternatives for Private Drafts | PaperHarbor</title>
+  <meta name="description" content="Comparing Overleaf alternatives? Preview a .tex file or project ZIP in your browser before signing up. Compile a PDF without uploading your manuscript.">
+  <meta property="og:title" content="Preview LaTeX without uploading your paper | PaperHarbor">
+  <meta property="og:description" content="Open a .tex file or project ZIP. See the PDF before you sign up, then edit and export for free. Your manuscript stays in your browser.">
   <meta property="og:type" content="website">
   {{PAGE_URL}}
   <meta name="theme-color" content="#ffffff">
@@ -25,11 +25,11 @@
     <section class="hero">
       <div class="wrap">
         <div class="hero-copy">
-          <h1>Overleaf alternatives <span>for research teams</span></h1>
-          <p class="lead">Write LaTeX and download a PDF for free. Your work stays in your browser. Join the hosting waitlist to write with coauthors.</p>
+          <h1>Overleaf alternatives <span>for private drafts</span></h1>
+          <p class="lead">Preview a .tex file or ZIP before you sign up. Your browser builds the PDF without uploading your paper. Edit and export for free.</p>
           <div class="button-row">
             {{WRITER_CTA}}
-            <a class="button button-outline" href="#approach"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q6 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/></svg>Team hosting</a>
+            <a class="button button-outline" href="/write/?from=import" data-write><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H5v18h14V9L13 3v6h6M8 13h8m-8 4h5"/></svg>Preview my file</a>
           </div>
         </div>
         {{DEMO}}
@@ -134,7 +134,7 @@
           <article class="plan plan-featured">
             <p class="plan-kind">Managed hosting</p>
             <h3>Solo</h3>
-            <p class="price"><strong>$6–8</strong><span>per month</span></p>
+            <p class="price"><strong>$7</strong><span>per month</span></p>
             <ul>
               <li>Unlimited projects</li>
               <li>4 minutes per compile</li>
@@ -199,11 +199,28 @@
               <option value="">Still deciding</option>
               <option value="self-hosted">Self-hosted</option>
               <option value="hosted-free">Hosted Free</option>
-              <option value="solo">Solo</option>
-              <option value="team">Team</option>
-              <option value="private">Private</option>
+              <option value="solo">Solo · $7/month</option>
+              <option value="team">Team · $12/person/month</option>
+              <option value="private">Private · €500–1,500/year</option>
             </select>
+            <label class="intent" hidden>
+              <input hidden disabled type="checkbox" name="intent">
+              <span><b data-offer></b><small>Optional. No payment or commitment.</small></span>
+            </label>
             <p id="private-note" hidden>We’ll use your email to follow up about a dedicated deployment. Please keep manuscripts and server credentials private.</p>
+            <label class="discovery" for="heard-from">How did you hear about us? <span>· Optional</span></label>
+            <select id="heard-from" name="heard_from">
+              <option value="">Select a source</option>
+              <option value="search">Search engine</option>
+              <option value="ai">ChatGPT or another AI assistant</option>
+              <option value="github">GitHub</option>
+              <option value="reddit">Reddit</option>
+              <option value="social">Social media or a video</option>
+              <option value="community">A forum, class or research group</option>
+              <option value="directory">Product Hunt or a tools directory</option>
+              <option value="friend">A friend or colleague</option>
+              <option value="other">Somewhere else</option>
+            </select>
             <button class="button" type="submit"><span data-submit-label>Join the waitlist</span> <span aria-hidden="true">↗</span></button>
           </fieldset>
           <p class="form-status" id="waitlist-status" role="status" aria-live="polite">{{WAITLIST_MESSAGE}}</p>

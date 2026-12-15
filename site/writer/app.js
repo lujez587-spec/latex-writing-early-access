@@ -1,4 +1,6 @@
 import {authDialog,session,signOut,qa,accountTools} from './account.js'
+import {setupFeedback} from './feedback.js'
+import {startJourney} from '../journey.js'
 import {editorLayout,setPane} from './workspace.js'
 import {safety} from './safety.js'
 import {starter,starterView,starterPDF,previewSource} from './starter.js'
@@ -16,7 +18,14 @@ const text=(id,value)=>{el(id).textContent=value}
 const label=(id,value)=>{el(id).querySelector('span').textContent=value}
 const press=(buttons,active)=>buttons.forEach(b=>b.setAttribute('aria-pressed',String(active(b))))
 function notice(value=''){text('notice',value);show('notice',!!value)}
-const auth=authDialog()
+const {record,passToPlans,enabled}=startJourney('writer',__PH_EVENTS__,qa)
+const feedback=setupFeedback(record,qa,enabled)
+for(const a of all('a[data-writer-plans]')){
+  a.addEventListener('click',passToPlans)
+  a.addEventListener('auxclick',e=>{if(e.button===1)passToPlans()})
+}
+const auth=authDialog(record)
+let editedHere=false
 const updateSecurity=accountTools(()=>account,identity,menu)
 const copies=safety({owner:()=>account?.id,current:()=>paper,download,saved:safeToLeave,
   restore:restoreAsCopy,library:openLibrary,refresh:refreshLibrary,menu})
@@ -106,6 +115,8 @@ function resetProblem(){
   cm?.mark(0)
 }
 function problem(message,line=0){
+  if(!editing&&selection==='import')record('import_error')
+  if(editing&&editedHere)record('compile_error')
   previousError={message,line}
   cm?.mark(line)
   label('alert',(line?'Line '+line+' · ':'')+message+(lastPDF?' Showing the last good PDF.':''))
@@ -142,6 +153,7 @@ async function present(pdf,id){
     await viewer.show(pdf)
     if(id===serial){
       el('paperView').querySelector('.seedSheet')?.remove()
+      if(!editing&&selection==='import'&&paper===imported)record('import_preview')
       show('placeholder',false)
       job(editing?'PDF up to date':'Preview ready')
     }
@@ -173,7 +185,10 @@ async function run(){
   try{
     const result=await compile(paper,ctrl.signal,value=>{if(id===serial)job(value,true)})
     if(id!==serial)return
-    if(result.pdf)await present(result.pdf,id)
+    if(result.pdf){
+      if(editing&&editedHere)record('pdf_ready')
+      await present(result.pdf,id)
+    }
     else{
       const {message,line}=explain(result.log)
       problem(message,line)
@@ -238,6 +253,7 @@ async function safeToLeave(){
 window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue=true}})
 function changed(source){
   if(!editing)return
+  if(!editedHere){editedHere=true;record('first_edit')}
   paper.source=source
   caption();persist()
   stop();resetProblem()
@@ -259,6 +275,9 @@ function showSource(){
 }
 function viewMode(edit){
   editing=edit
+  editedHere=false
+  feedback.reset()
+  if(!edit&&!paperId())record('chooser_view')
   document.documentElement.classList.toggle('editing',edit)
   for(const id of ['safety','paperName','back','divider','saved','downloadSource','downloadPDF','build','editTools']) show(id,edit)
   show('recent',loggedIn()&&!edit)
@@ -335,6 +354,7 @@ el('browse').onclick=el('replace').onclick=()=>el('upload').click()
 let importing=false
 async function accept(file){
   if(!file||editing||importing)return
+  record('import_attempt')
   if(selection!=='import')void choose('import')
   importing=true
   const ticket=serial
@@ -345,7 +365,7 @@ async function accept(file){
     if(ticket!==serial||editing)return
     imported=next
     void choose('import')
-  }catch(err){if(ticket===serial)notice(err.message)}
+  }catch(err){if(ticket===serial){record('import_error');notice(err.message)}}
   finally{
     importing=false;el('upload').value=''
     text('browse','Choose a file')
@@ -388,6 +408,7 @@ function enter(draft,{reuse=false,fresh=false,prepared}={}){
   viewMode(true)
   if(!reuse){resetPreview();resetProblem()}
   showSource()
+  record('editor_ready')
   caption()
   if(previousError?.line)cm.mark(previousError.line)
   if(fresh)persist()
@@ -411,6 +432,7 @@ function enter(draft,{reuse=false,fresh=false,prepared}={}){
 
 el('open').onclick=async()=>{
   if(!paper||editing||el('open').disabled)return
+  record('open_editor',{value:selection})
   el('open').disabled=true
   const chosen=paper
   try{
@@ -521,6 +543,7 @@ el('downloadSource').onclick=()=>{
   try{
     const {blob,filename}=sourceDownload({...paper,name:titleOf(paper)})
     download(blob,filename)
+    record('source_download')
     flash('downloadSource','Saving…',paper.assets.size?'ZIP':'.tex')
     if(blocked) notice('Check your downloaded file before leaving. Local saving is still paused.')
   }catch{notice('Couldn’t export the project. Copy your LaTeX source before leaving.')}
@@ -530,6 +553,10 @@ el('downloadPDF').onclick=()=>{
   const name=titleOf(paper).replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'paper'
   download(new Blob([currentPDF],{type:'application/pdf'}),name+'.pdf')
   flash('downloadPDF','Downloading…','Download PDF')
+  if(editedHere){
+    record('pdf_download')
+    feedback.afterDownload()
+  }
 }
 const channel=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('ph-account-'+(qa?'test':'live')):null
 channel?.addEventListener('message',async e=>{

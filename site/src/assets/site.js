@@ -1,4 +1,6 @@
 'use strict';
+import {startJourney,allowsMetrics} from '../../journey.js';
+import {offers} from '../../growth-config.js';
 
 // Some Pages edges still serve the former landing and guide as static 200s.
 // The editor has its own entry point and must stay on the original origin.
@@ -15,6 +17,10 @@ const isGuide = Boolean(document.querySelector('[data-article]'));
 const params = new URLSearchParams(location.search);
 const source = isGuide || params.get('from') === 'guide' ? 'guide' : 'homepage';
 const isTest = params.get('qa') === '1';
+const journey = startJourney(isGuide?'guide':'homepage',!!eventsUrl &&
+  location.hostname !== 'latex-writing-early-access.pages.dev',isTest);
+const {record} = journey;
+let signedInEmail='';
 
 function writerUrl(path) {
   const target = new URL(path,location.href);
@@ -27,7 +33,10 @@ const writerLogins = document.querySelectorAll('.git-link[data-write]');
 window.addEventListener('pageshow', () => {
   fetch(writerUrl('/api/account'), { cache:'no-store' })
     .then(response => response.json())
-    .then(({ user }) => writerLogins.forEach(link => { link.textContent = user ? 'My papers' : 'Log in'; }))
+    .then(({ user }) => {
+      signedInEmail=user?.email||'';
+      writerLogins.forEach(link => { link.textContent = user ? 'My papers' : 'Log in'; });
+    })
     .catch(() => {});
 });
 
@@ -39,6 +48,7 @@ window.cleanAnalytics = (_type, payload) => {
 };
 
 function track(event, data = {}) {
+  if (!allowsMetrics()) return;
   // Neither collector may change a signup result or block a normal link.
   if (eventsUrl) {
     try {
@@ -63,24 +73,63 @@ if (isGuide) {
   });
 }
 
+if (isTest) document.querySelectorAll('a[href]').forEach(a=>{
+  if(a.origin===location.origin && ['/', '/write/', '/overleaf-alternatives/'].includes(a.pathname)
+    && !a.getAttribute('href').startsWith('#')) a.href=writerUrl(a.href);
+});
 const form = document.querySelector('form[data-waitlist][action]');
 const planField = form?.elements.namedItem('plan');
 const label = form?.querySelector('[data-submit-label]');
+const intent = form?.elements.namedItem('intent');
+const prices = {solo:'$7/month for Solo', team:'$12 per person each month for Team'};
 const isPrivate = () => planField?.value === 'private';
+function submitText(){
+  label.textContent = isPrivate() ? 'Request a conversation' :
+    intent.checked ? 'Confirm interest & join' : 'Join the waitlist';
+}
 function reflectPlan() {
   if (!form) return;
-  label.textContent = isPrivate() ? 'Request a conversation' : 'Join the waitlist';
+  const plan=planField.value;
+  const choice=Object.hasOwn(offers,plan);
+  const offer=choice?offers[plan]:'';
+  if(intent.value!==offer)intent.checked=false;
+  intent.closest('label').hidden=intent.hidden=intent.disabled=!choice;
+  intent.value=offer;
+  form.querySelector('[data-offer]').textContent=choice?'I’d pay '+prices[plan]+'.':'';
+  submitText();
   document.getElementById('private-note').hidden = !isPrivate();
+}
+const plansSection = document.querySelector('.plans');
+if (plansSection && journey.enabled && 'IntersectionObserver' in window) {
+  const observePrice = () => {
+    const rect=plansSection.getBoundingClientRect();
+    if(document.visibilityState==='visible'&&rect.top<innerHeight-40&&rect.bottom>40) {
+      record('pricing_view');
+      observer.disconnect();
+      document.removeEventListener('visibilitychange',observePrice);
+    }
+  };
+  const observer=new IntersectionObserver(observePrice,{rootMargin:'-41px 0px'});
+  observer.observe(plansSection);
+  document.addEventListener('visibilitychange',observePrice);
 }
 function handlePricingClick(event) {
   if (!(event.target instanceof Element)) return;
+  if (event.target.closest('a[data-write]:not(.git-link)')) record('start_writing');
   const link = event.target.closest('a[data-pricing-nav], a[data-price]');
   if (!link) return;
   const plan = link.dataset.price;
   if (!plan) return track('pricing_click', { placement: link.dataset.pricingNav });
+  record('pricing_view');
+  record('plan_click',{plan});
   track('pricing_click', { placement: 'plan', plan });
-  if (link.dataset.payment) return track('payment_link_click', { plan });
+  if (link.dataset.payment) {
+    record('payment_link_click',{plan});
+    return track('payment_link_click', { plan });
+  }
   if (event.type === 'click' && planField && !form.querySelector('fieldset').disabled) {
+    if (form.action===location.origin+'/api/waitlist' && signedInEmail && !form.elements.email.value)
+      form.elements.email.value=signedInEmail;
     planField.value = plan;
     planField.dispatchEvent(new Event('change'));
   }
@@ -107,6 +156,8 @@ if (form) {
     if (message) email.focus();
   }
   email.addEventListener('input', () => { invalid(); say(); });
+  intent.addEventListener('change',()=>{submitText();say();});
+  form.elements.heard_from.addEventListener('change',()=>say());
   planField.addEventListener('change', () => { reflectPlan(); say(); });
   reflectPlan();
 
@@ -122,6 +173,8 @@ if (form) {
     const fields = new FormData(form);
     const plan = planField.value;
     const inquiry = isPrivate();
+    const paid = intent.checked && !!offers[plan] && fields.get('intent')===offers[plan];
+    for(const [key,value] of Object.entries(journey.fields()))fields.set(key,value);
     if (isTest) fields.set('source', 'internal-test');
     fields.set('request', inquiry ? 'private-inquiry' : 'waitlist');
     fieldset.disabled = true;
@@ -146,8 +199,11 @@ if (form) {
       }
       form.reset();
       say('success', inquiry ? 'Inquiry received. We’ll follow up about your lab’s deployment.' :
+        paid ? 'Interest confirmed. We’ll email you when the plan opens. You haven’t been charged.' :
         'You’re on the waitlist. We’ll email you when early access opens.');
       track('waitlist_submit', plan ? { plan } : {});
+      record(inquiry?'private_inquiry':'waitlist_submit',{plan});
+      if(paid)record('paid_intent',{plan});
     } catch {
       say('error', 'We couldn’t confirm receipt. Check your connection and try again.');
     } finally {
