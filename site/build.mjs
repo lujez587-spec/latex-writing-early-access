@@ -181,6 +181,8 @@ async function demoMarkup() {
     // Reserve the actual page size from PNG IHDR. Only the visible sample is on the critical path.
     const size = `width="${png.readUInt32BE(16)}" height="${png.readUInt32BE(20)}"`;
     const loading = i ? 'loading="lazy" decoding="async"' : 'loading="eager" fetchpriority="high"';
+    // Send the first page with the HTML to avoid an extra round trip before the mobile preview appears.
+    const image = i ? `./assets/${file}-page.png` : 'data:image/png;base64,' + png.toString('base64');
     const lines = source.trimEnd().split('\n').map(line => {
       const html = escapeHtml(line).replace(/(\\[a-z]+)|(\{[^{}]*?\})/gi, (match, cmd) =>
         cmd ? '<span>' + cmd + '</span>' : '<i>' + match + '</i>');
@@ -193,7 +195,7 @@ async function demoMarkup() {
       </div>
       <div class="output-pane">
         <div class="pane-label">PDF preview <span>1 / 1</span></div>
-        <div class="sheet" tabindex="0"><img ${loading} ${size} src="./assets/${file}-page.png" alt="First page of the sample PDF"></div>
+        <div class="sheet" tabindex="0"><img ${loading} ${size} src="${image}" alt="First page of the sample PDF"></div>
       </div>
     </div>`;
   }));
