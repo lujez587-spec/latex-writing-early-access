@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Run on the lab host. Keep Push URL token out of logs.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+read -r token < ops/kuma.token
+[[ $token =~ ^[a-zA-Z0-9_-]+$ ]]
+pct=$(df -Pk state | awk 'END{gsub("%","",$5); print $5}')
+[[ $pct =~ ^[0-9]+$ ]]
+status=up
+if (( pct >= 85 )); then status=down; fi
+curl -fsS --max-time 10 --noproxy '*' "http://127.0.0.1:3001/api/push/$token?status=$status&msg=disk-${pct}pct" >/dev/null

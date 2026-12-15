@@ -1,0 +1,9 @@
+.env
+state/
+.tmp-*
+ops/private.env
+*.log
+
+.snapshot-lock
+ops/kuma.token
+restore-*/

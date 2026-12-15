@@ -1,0 +1,4 @@
+# Example user crontab. Adjust path, service account, time zone and alert destination.
+PATH=/usr/local/bin:/usr/bin:/bin
+15 3 * * * cd /srv/ayaka/deploy && ./ops/snapshot backup
+* * * * * cd /srv/ayaka/deploy && ./ops/disk

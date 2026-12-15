@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open-source Overleaf Alternatives in 2026 (Self-Hosted) | PaperHarbor</title>
+  <meta name="description" content="Compare open-source Overleaf alternatives you can self-host in 2026: Ayakaleaf Pro, Overleaf Community Edition with Toolkit, Aldine, and three Git bridges.">
+  <meta property="og:title" content="Open-source Overleaf Alternatives in 2026 (Self-Hosted)">
+  <meta property="og:description" content="Compare self-hosted LaTeX editors, Git bridge options, and hosted services for research teams.">
+  <meta property="og:type" content="article">
+  {{PAGE_URL}}
+  <meta name="theme-color" content="#fcf8ef">
+  <link rel="icon" href="../assets/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="../assets/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/work-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/site.css">
+  {{UMAMI_SCRIPT}}
+  <script defer src="../assets/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  {{HEADER}}
+  <main id="main">
+    <header class="article-hero">
+      <div class="wrap">
+        <p class="eyebrow">Research software guide</p>
+        <h1>Open-source Overleaf Alternatives <em>in 2026 (Self-Hosted)</em></h1>
+        <p class="lead">How to choose a collaborative LaTeX editor, what Git bridges actually add, and what to check before moving your lab.</p>
+        <p class="article-date">Documentation reviewed <time datetime="2026-12-15">December 15, 2026</time></p>
+      </div>
+    </header>
+    <div class="wrap article-grid">
+      <aside class="contents">
+        <nav aria-label="On this page">
+          <p class="eyebrow">On this page</p>
+          <a href="#shortlist">Shortlist</a>
+          <a href="#ayakaleaf">Ayakaleaf Pro</a>
+          <a href="#overleaf-ce">Overleaf Community Edition</a>
+          <a href="#aldine">Aldine</a>
+          <a href="#git-bridges">Three Git bridges</a>
+          <a href="#hosted">Hosted options</a>
+          <a href="#evaluation">Migration checklist</a>
+        </nav>
+      </aside>
+      <article class="article-body" data-article>
+        <section id="shortlist">
+          <h2>The self-hosted shortlist</h2>
+          <p>Start with Overleaf Community Edition if a trusted group wants the familiar editor and can run the official stack. Put Ayakaleaf Pro on the shortlist if you want an Overleaf-derived editor and need to evaluate review tools, Git, or single sign-on. Try Aldine if a paper needs to be a Git repository with branches that coauthors can work on in their own editors.</p>
+          <p class="article-note">This is a comparison of public project documentation. PaperHarbor is considering Ayakaleaf Pro as its foundation. We have yet to independently deploy, benchmark, or verify these tools in production.</p>
+          <div class="comparison">
+            <table>
+              <caption class="visually-hidden">Comparison of three open-source LaTeX editors</caption>
+              <thead><tr><th scope="col">Editor</th><th scope="col">Why shortlist it</th><th scope="col">Check first</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Ayakaleaf Pro</th><td data-label="Why shortlist it">Overleaf-derived editing with documented review, Git, and SSO options</td><td data-label="Check first">Sandbox, integration credentials, and upstream compatibility</td></tr>
+                <tr><th scope="row">Overleaf CE</th><td data-label="Why shortlist it">Official community editor with Toolkit deployment</td><td data-label="Check first">Trusted users only under the documented compile model</td></tr>
+                <tr><th scope="row">Aldine</th><td data-label="Why shortlist it">Git-native projects, branches, and live editing</td><td data-label="Check first">Review workflow and compatibility with your documents</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="ayakaleaf">
+          <h2>Ayakaleaf Pro</h2>
+          <p>Ayakaleaf Pro is an independently maintained extension of Overleaf Community Edition. The project identifies its repository as AGPL-3.0. Its documentation lists track changes, project history, Git bridge support, two-way sync with GitHub and GitLab, SSO, and sandboxed compiles with its supported TeX Live image. Evaluate each dependency and integration separately, especially if your lab requires an internal Git server or identity provider. <a href="https://github.com/ayaka-notes/ayakaleaf-pro">Project repository</a> · <a href="https://ayakaleaf-pro.ayaka.space/">Ayakaleaf documentation</a></p>
+          <p>If you’re moving an existing Overleaf installation, run an upgrade rehearsal on a separate copy and try a couple of real projects. Include a bibliography sync and a review round trip. Under AGPL section 13, if you provide a modified version over a network, the version must prominently offer remote users the corresponding source at no charge. Distribution also carries license and source obligations. Check the licenses and provenance of the precise components you intend to ship. <a href="https://spdx.org/licenses/AGPL-3.0-only.html">License text</a></p>
+        </section>
+
+        <section id="overleaf-ce">
+          <h2>Overleaf Community Edition with Toolkit</h2>
+          <p>Community Edition is Overleaf’s open-source collaborative editor. The official Toolkit packages the deployment and administration workflow for Community Edition and also supports Server Pro. You’re responsible for server operation, upgrades, and recovery. Overleaf documents Community Edition for trusted environments because the edition lacks Sandbox Compiles. Treat who can compile projects as a deployment requirement. <a href="https://github.com/overleaf/overleaf">Community Edition</a> · <a href="https://github.com/overleaf/toolkit">Overleaf Toolkit</a> · <a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Edition comparison</a></p>
+          <p>Overleaf Server Pro is the commercial on-premises product. Overleaf documents additional features such as sandboxed compiles, centralized administration, and enterprise authentication. It directs prospective customers to sales for a quote. A hosted Overleaf Pro subscription uses separate licensing. <a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Server Pro documentation</a> · <a href="https://www.overleaf.com/for/contact-sales">Overleaf Sales</a></p>
+        </section>
+
+        <section id="aldine">
+          <h2>Aldine</h2>
+          <p>Aldine is an AGPL-3.0 collaborative editor with a repository per project. It documents branch creation and merging from the editor, live co-editing, ZIP imports, native Zotero integration, and containerized compiles. Its review tools use comments and suggested edits, so ask authors and reviewers to try that workflow with their own paper. The project documents a Docker Compose setup with SQLite by default and optional PostgreSQL. <a href="https://aldine.dev/">Aldine website</a> · <a href="https://github.com/trahloff/Aldine">Aldine repository</a></p>
+        </section>
+
+        <section id="git-bridges">
+          <h2>Three Git bridges for Overleaf CE</h2>
+          <p>A bridge is an add-on for an existing Overleaf installation. It can make Git pull and push available to authors who prefer local editors. These implementations use Overleaf’s web API, so pin your CE version and test authentication, file renames, binary assets, and concurrent edits on a disposable project first. The upstream readmes describe editor interruptions when Git updates a file from outside the editor.</p>
+          <ul class="project-list">
+            <li><strong>chazeon/olgitbridge</strong> documents support for the Overleaf v4 frontend. It’s a candidate for teams maintaining that generation of CE. <a href="https://github.com/chazeon/olgitbridge">Repository</a></li>
+            <li><strong>camillemndn/overleaf-gitbridge</strong> is another fork of olgitbridge that describes pushing and pulling against CE or Pro. Check the exact version you plan to run. <a href="https://github.com/camillemndn/overleaf-gitbridge">Repository</a></li>
+            <li><strong>valemir/overleaf-git-bridge-community</strong> describes itself as a fix for Community Edition v5. Verify the patch against your own pinned installation before adopting it. <a href="https://github.com/valemir/overleaf-git-bridge-community">Repository</a></li>
+          </ul>
+        </section>
+
+        <section id="hosted">
+          <h2>When hosted LaTeX is the better fit</h2>
+          <p><strong>Overleaf’s official hosted editor</strong> handles the server and supports collaborative editing and templates. Compare plans if compile time, project history, and integrations are important. Check the plan your coauthors or institution will actually use. <a href="https://www.overleaf.com/user/subscription/plans">Overleaf plans</a></p>
+          <p><strong>LaTeX.to</strong> provides a browser-based LaTeX editor and document converter without requiring a login for its advertised editing workflow. It’s worth a look for a quick typesetting task or a single document conversion. Check how it loads its runtime and TeX assets if your network is restricted. <a href="https://latex.to/">LaTeX.to</a> · <a href="https://latex.to/privacy/">Technical and privacy details</a></p>
+          <p><strong>inscrive.io</strong> offers a hosted collaborative editor. Its website lists EU storage and compilation, comments on source and PDFs, and suggested changes. Ask for the current plan and institutional documentation if you need a data processing agreement or specific retention terms. <a href="https://inscrive.io/">inscrive.io</a></p>
+        </section>
+
+        <section id="evaluation">
+          <h2>Test one real paper before migrating</h2>
+          <ol class="test-list">
+            <li><strong>Match the existing build.</strong> Import a representative ZIP and record its root file, engine, fonts, bibliography, and journal class. Compile, then compare the output with your current PDF.</li>
+            <li><strong>Test the editing workflow.</strong> Ask two people to edit the same project, then try suggested edits, comments, and restoring an earlier version. If you rely on Git, try an edit from a local clone while another person works in the browser.</li>
+            <li><strong>Test the boundaries.</strong> Verify who can see, edit, and compile each project. Confirm your intended compile isolation and evaluate resource limits, backup restoration, and member offboarding before moving sensitive work.</li>
+            <li><strong>Practise leaving.</strong> Export source, assets, and the PDF. Decide whether the team needs access to review history or Git history and verify those exports as well.</li>
+          </ol>
+          <p>For a small lab whose members already know Overleaf, CE is a sensible starting point if everyone can be trusted with its compile permissions. For an Overleaf-like workflow with more integrations, explore Ayakaleaf. For Git-first teams, start with Aldine. Use the same paper and the same coauthors to make the comparison meaningful.</p>
+        </section>
+      </article>
+    </div>
+    <section class="article-end">
+      <div class="wrap">
+        <h2>Help shape PaperHarbor.</h2>
+        <p>We’re evaluating a self-hosted edition and managed LaTeX plans. Share which option your team would use.</p>
+        <a class="button" href="../#waitlist">Join the waitlist <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+  {{FOOTER}}
+</body>
+</html>

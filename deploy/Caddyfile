@@ -1,0 +1,16 @@
+{
+	admin off
+	auto_https disable_redirects
+}
+
+https://localhost, https://editor.test {
+	tls internal
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+	respond /_edge 200
+	@internal path /health_check* /internal/* /metrics* /git/*
+	respond @internal 404
+	reverse_proxy editor:80
+}

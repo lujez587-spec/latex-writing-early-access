@@ -1,0 +1,12 @@
+{
+  "name": "paperharbor-landing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --env-file-if-exists=.env build.mjs"
+  },
+  "engines": {
+    "node": ">=22.9"
+  }
+}

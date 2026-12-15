@@ -1,0 +1,11 @@
+.DS_Store
+node_modules/
+site/dist/
+site/.env
+.env
+.env.local
+*.log
+*.tar.gz
+backups/
+
+site/.check/
