@@ -1,5 +1,14 @@
 'use strict';
 
+// Some Pages edges still serve the former landing and guide as static 200s.
+// The editor has its own entry point and must stay on the original origin.
+if (location.hostname === 'latex-writing-early-access.pages.dev') {
+  const target = document.querySelector('link[rel="canonical"]')?.href;
+  if (target === 'https://paperharbor.org/' || target === 'https://paperharbor.org/overleaf-alternatives/') {
+    location.replace(target + location.search + location.hash);
+  }
+}
+
 const tracker = document.getElementById('umami-tracker');
 const eventsUrl = document.querySelector('meta[name="event-endpoint"]')?.content;
 const isGuide = Boolean(document.querySelector('[data-article]'));

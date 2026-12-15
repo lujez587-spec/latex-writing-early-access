@@ -31,7 +31,7 @@ export async function buildWriter(){
     const hash=createHash('sha256').update(bytes).digest('hex')
     const name='tex-'+hash.slice(0,12)+'.zip'
     await writeFile(target+name,bytes)
-    return {url:'/write/'+name,hash}
+    return {url:'/write/'+name,hash,size:bytes.length}
   }))
   const seeds={}
   for(const name of ['blank','article','tides','depth','waves']){

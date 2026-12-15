@@ -7,6 +7,7 @@ import { unzipSync, gunzipSync } from 'fflate'
 let data, index, format
 self.onmessage = async ({data:job}) => {
   try {
+    if(job.start){postMessage({ready:true});return}
     if (job.extra) {
       for(const [name,bytes] of Object.entries(unzipSync(job.extra))) data.set(name,bytes)
       postMessage({ready:true})

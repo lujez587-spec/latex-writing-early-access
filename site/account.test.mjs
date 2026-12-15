@@ -491,7 +491,7 @@ test('Mocked provider APIs require an affirmative receipt, closed redirects, and
   await jobs.shift()
   const [postmark, options] = network.mock.calls[0].arguments
   assert.equal(postmark, 'https://api.postmarkapp.com/email')
-  assert.equal(options.redirect, 'error')
+  assert.equal(options.redirect, 'manual')
   assert.equal(options.headers['X-Postmark-Server-Token'], env.POSTMARK_SERVER_TOKEN)
   assert.equal(options.headers.Authorization, undefined)
   const mail = JSON.parse(options.body)
@@ -506,13 +506,45 @@ test('Mocked provider APIs require an affirmative receipt, closed redirects, and
   delete env.POSTMARK_SERVER_TOKEN
   receipt = { id: 'test-resend' }
   await call(askVerify, { cookie })
-  await jobs.shift()
+  assert.equal(jobs.length, 0)
   const [resend, resendOptions] = network.mock.calls[2].arguments
   assert.equal(resend, 'https://api.resend.com/emails')
   assert.equal(resendOptions.headers.Authorization, 'Bearer ' + env.RESEND_API_KEY)
-  assert.equal(resendOptions.redirect, 'error')
+  assert.equal(resendOptions.redirect, 'manual')
   assert.deepEqual(JSON.parse(resendOptions.body).to, [email])
   assert.equal(count('account_codes'), 1)
+})
+
+test('Mail transport never forwards credentials on a provider redirect', async t => {
+  const {env, call, count} = setup(t)
+  env.POSTMARK_SERVER_TOKEN = 'mock'
+  env.ACCOUNT_MAIL_FROM = 'hello@example.org'
+  env.ACCOUNT_CODE_SECRET = 's'.repeat(53)
+  const {cookie} = await call(register)
+  const network = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(new Request(url, init).redirect, 'manual')
+    return Response.redirect('https://example.org/unexpected', 307)
+  })
+  const result = await call(askVerify, {cookie})
+  assert.equal(result.status, 503)
+  assert.equal(result.headers.get('X-Delivery-Status'), '307-0')
+  assert.equal(network.mock.callCount(), 1)
+  assert.equal(count('account_codes'), 0)
+})
+
+test('A signed-in verification shows provider rejection without exposing its message', async t => {
+  const {env, call, count} = setup(t)
+  env.POSTMARK_SERVER_TOKEN = 'mock'
+  env.ACCOUNT_MAIL_FROM = 'hello@example.org'
+  env.ACCOUNT_CODE_SECRET = 's'.repeat(53)
+  env.testWaitUntil = () => assert.fail('Verification must wait for acceptance')
+  const {cookie} = await call(register)
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ErrorCode:413,Message:'private address'}, {status:422}))
+  const result = await call(askVerify, {cookie})
+  assert.equal(result.status, 503)
+  assert.deepEqual(result.json, {ok:false, error:'mail_unavailable'})
+  assert.equal(result.headers.get('X-Delivery-Status'), '422-413')
+  assert.equal(count('account_codes'), 0)
 })
 
 test('Pending mail cannot be used. A delayed receipt cannot revive a superseded request', async t => {

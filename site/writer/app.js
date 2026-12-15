@@ -171,7 +171,7 @@ async function run(){
   el('downloadPDF').disabled=true
   job('Loading LaTeX…',true)
   try{
-    const result=await compile(paper,ctrl.signal,()=>job('Compiling…',true))
+    const result=await compile(paper,ctrl.signal,value=>{if(id===serial)job(value,true)})
     if(id!==serial)return
     if(result.pdf)await present(result.pdf,id)
     else{
@@ -415,6 +415,7 @@ el('open').onclick=async()=>{
   const chosen=paper
   try{
     const bundle=editor().then(()=>true,()=>false)
+    if(!navigator.connection?.saveData)prepare().catch(()=>{})
     const prepared=selection==='import'?null:starterPDF(selection==='blank'?'blank':template).catch(()=>null)
     pdfTools().catch(()=>{})
     await initialSession

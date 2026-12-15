@@ -170,16 +170,17 @@ async function issueCode({ db, cohort, email, now, secret, mailer }, purpose, bi
     'binding=excluded.binding,expires_at=excluded.expires_at,attempts=0,ready=0 RETURNING user_id'
   ).bind(purpose, challenge, mac, binding, now + windowSeconds, cohort, email,
     ...(verify ? [binding, now] : [])).first()
-  if (!row) return
+  if (!row) return 'inactive'
   try {
     await mailer({ email, code, purpose })
-  } catch {
+  } catch (error) {
     await db.prepare('DELETE FROM account_codes WHERE user_id=? AND purpose=? AND challenge=?')
       .bind(row.user_id, purpose, challenge).run()
-    return
+    return /^[0-9]{3}-[0-9]{1,6}$/.test(error?.deliveryStatus) ? error.deliveryStatus : 'transport'
   }
-  await db.prepare('UPDATE account_codes SET ready=1 WHERE user_id=? AND purpose=? AND challenge=?')
-    .bind(row.user_id, purpose, challenge).run()
+  const active = await db.prepare('UPDATE account_codes SET ready=1 WHERE user_id=? AND purpose=? AND challenge=? RETURNING user_id')
+    .bind(row.user_id, purpose, challenge).first()
+  return active ? null : 'superseded'
 }
 
 // Both the attempt counter and the guarded write run in the same transaction.
@@ -383,14 +384,20 @@ async function account(context) {
   if (blocked) return blocked
   const ctx = { db, cohort, email, now, mailer, secret: env.ACCOUNT_CODE_SECRET }
   if (send) {
-    const token = action === 'requestReset' ? randomHex(32) : null
-    const binding = token ? await digest(token) : previous
+    if (action === 'requestVerification') {
+      // This session is authenticated. Wait for provider acceptance so the
+      // writer never waits for a code when submission has already failed.
+      const issue = await issueCode(ctx, 'verify', previous).catch(() => 'unavailable')
+      return issue ? fail(503, 'mail_unavailable', { 'X-Delivery-Status': issue }) : reply(202, {})
+    }
+    const token = randomHex(32)
+    const binding = await digest(token)
     // No account lookup or provider latency on the public request path.
     // Pages supports waitUntil. Tests without it await the local mailbox.
-    const delivery = issueCode(ctx, token ? 'reset' : 'verify', binding).catch(() => {})
+    const delivery = issueCode(ctx, 'reset', binding).catch(() => {})
     if (context.waitUntil) context.waitUntil(delivery)
     else await delivery
-    return reply(202, {}, token ? cookie(resetName, token, windowSeconds) : {})
+    return reply(202, {}, cookie(resetName, token, windowSeconds))
   }
   if (action === 'verifyEmail') return verifyEmail(ctx, user, previous, input.code)
   if (reset) {

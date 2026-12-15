@@ -174,7 +174,7 @@ export function accountTools(getUser,identify,closeMenu){
     input.autocomplete=verify?'one-time-code':'current-password'
     input.placeholder=verify?'8 digits':'Current password'
     label('securityTitle',verify?'Verify your email':result?'Save your key':done?'Email verified':remove?'Disable your key?':'Recovery key')
-    label('securityIntro',verify?'Enter the code sent to '+user.email+' in this browser. It expires in 10 minutes.':
+    label('securityIntro',verify?'Enter the code for '+user.email+' here. It expires in 10 minutes.':
       done?user.email+' is verified. You can return to your paper.':
       result?'Save this single-use key in your password manager. You won’t see it again.':
       remove?'You won’t be able to use the old key to reset your password.':
@@ -200,7 +200,8 @@ export function accountTools(getUser,identify,closeMenu){
       const r=await task()
       if(ticket===serial)return r
     }catch(e){
-      if(ticket===serial)message(e.message==='invalid_credentials'?'Check your current password and try again.':problem(e))
+      if(ticket===serial)message(e.message==='mail_unavailable'?'We couldn’t send the code. Try again later. You can keep writing.':
+        e.message==='invalid_credentials'?'Check your current password and try again.':problem(e))
     }finally{
       if(ticket===serial){
         busy=false;submit.disabled=other.disabled=false;submit.textContent=before
@@ -209,7 +210,7 @@ export function accountTools(getUser,identify,closeMenu){
   }
   async function send(){
     const r=await execute(()=>call({action:'requestVerification'}))
-    if(r){message('Code requested. Check your inbox or spam folder.');focus(input)}
+    if(r){message('Code sent. Check your inbox or spam folder.');focus(input)}
   }
   function open(next){
     closeMenu(false)

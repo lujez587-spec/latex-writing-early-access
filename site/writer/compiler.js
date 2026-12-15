@@ -1,17 +1,36 @@
 // One running job. Cancelling a run terminates its worker, including TeX loops.
 let worker, ready, pending
 const archives=__TEX_ARCHIVES__
-const packs=[]
-function pack(index){
-  return packs[index]??=getPack(archives[index]).catch(e=>{packs[index]=undefined;throw e})
+const packs=[],progress=[0,0], watchers=new Set()
+function report(index,value){
+  if(progress[index]===value)return
+  progress[index]=value
+  for(const update of watchers)update(index,value)
 }
-async function getPack({url,hash}){
+function pack(index){
+  return packs[index]??=getPack(archives[index],index).catch(e=>{
+    packs[index]=undefined;report(index,0);throw e
+  })
+}
+async function getPack({url,hash,size},index){
   try{
     const r=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(90000)})
-    if(!r.ok)throw Error()
-    const bytes=new Uint8Array(await r.arrayBuffer())
+    if(!r.ok||!r.body)throw Error()
+    const bytes=new Uint8Array(size)
+    const reader=r.body.getReader()
+    let offset=0
+    for(;;){
+      const {value,done}=await reader.read()
+      if(done)break
+      if(value.length>size-offset){await reader.cancel();throw Error()}
+      bytes.set(value,offset)
+      offset+=value.length
+      report(index,Math.min(99,5*Math.floor(20*offset/size)))
+    }
+    if(offset!==size)throw Error()
     const actual=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
     if(!actual.every((n,i)=>n===parseInt(hash.slice(i*2,i*2+2),16)))throw Error()
+    report(index,100)
     return bytes
   }catch{throw new Error('Could not load the LaTeX tools. Check your connection and retry.')}
 }
@@ -37,19 +56,28 @@ function ask(message,timeout){
   })
 }
 async function load(){
-  const starter=await pack(0)
   worker=new Worker('/write/engine.js',{type:'module'})
+  const [starter]=await Promise.all([pack(0),ask({start:true},90000)])
   if(!(await ask({pack:starter},30000)).ready)throw new Error('Could not start the compiler. Reload and try again.')
 }
 export function prepare() {
   return ready ??= load().catch(err=>{reset(err);throw err})
 }
 export function cancel() { if (pending && worker?.busy) reset(abort()) }
-export async function compile(paper,signal,onStart){
-  await prepare()
+async function loading(index,task,signal,notify){
+  const update=(i,n)=>{
+    if(i!==index||signal.aborted)return
+    notify(n===100?'Preparing…':(i?'Packages':'LaTeX')+(n?' '+n+'%':'…'))
+  }
+  watchers.add(update)
+  update(index,progress[index])
+  try{return await task}finally{watchers.delete(update)}
+}
+export async function compile(paper,signal,notify){
+  await loading(0,prepare(),signal,notify)
   signal.throwIfAborted()
   worker.busy=true
-  onStart()
+  notify('Compiling…')
   signal.addEventListener('abort',cancel,{once:true})
   try {
     const job={source:paper.source,main:paper.main,assets:paper.assets,full:!!worker.full}
@@ -57,11 +85,12 @@ export async function compile(paper,signal,onStart){
     const result=await ask(job,30000)
     if(!result.needsExtra)return result
     const remaining=Math.max(1,30000-(performance.now()-start))
-    const extra=await pack(1)
+    const extra=await loading(1,pack(1),signal,notify)
     signal.throwIfAborted()
     if(!(await ask({extra},10000)).ready)throw Error('The extra packages could not be loaded. Please retry.')
     signal.throwIfAborted()
     worker.full=true
+    notify('Compiling…')
     return await ask({...job,full:true},remaining)
   }finally{
     signal.removeEventListener('abort',cancel)

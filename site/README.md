@@ -49,7 +49,7 @@ npm run report
 | 变量 | 用途 |
 | --- | --- |
 | SITE_URL | 正式 HTTPS 源站，不带子路径。用于 canonical、站点地图、robots 和生产环境识别。 |
-| GOOGLE_SITE_VERIFICATION | Google 提供的 HTML 元标记内容，保留验证时所用的值。 |
+| GOOGLE_SITE_VERIFICATION | Google 提供的 HTML 元标记内容。域名迁移期间可用逗号分隔两个验证值。 |
 | CF_EVENTS=1、METRICS_DB_ID | 启用本站计数，绑定名 METRICS。 |
 | CF_WAITLIST=1、WAITLIST_DB_ID | 绑定独立的名单库 LIST。未配置表单时，网站关闭报名。 |
 | FORMSPREE_ENDPOINT | 选配形如 `https://formspree.io/f/表单ID` 的公开地址。配置后优先于 Cloudflare，隐私说明随之更新。旧名单需单独保存和去重，切换前确认收件箱回执。 |

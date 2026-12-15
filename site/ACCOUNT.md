@@ -42,7 +42,7 @@ env.ACCOUNT_TEST_MAILBOX = async ({ email, code, purpose }) => {
 | POST `{action:'register',email,proof}` | 201，自动登录并返回状态。用户主动勾选后可加 `createRecoveryKey:true`，同一事务生成密钥 |
 | POST `{action:'login',email,proof}` | 200，轮换当前会话并返回状态 |
 | POST `{action:'logout'}` | 200，撤销当前会话并清除 Cookie |
-| POST `{action:'requestVerification'}` | 需登录，202，受理验证请求 |
+| POST `{action:'requestVerification'}` | 需登录，服务商受理返回 202，投递请求失败返回 503 |
 | POST `{action:'verifyEmail',code}` | 需保留发起请求的登录会话，200，返回更新后的状态 |
 | POST `{action:'requestReset',email}` | 202，受理请求，设置单独的 10 分钟重置 Cookie |
 | POST `{action:'resetPassword',email,code,proof}` | 使用发起请求的浏览器、8 位数字字符串和新密码 proof，200，确认邮箱并重置 |
@@ -50,7 +50,7 @@ env.ACCOUNT_TEST_MAILBOX = async ({ email, code, purpose }) => {
 | POST `{action:'generateRecoveryKey',proof}` | 需登录及当前密码 proof，200，生成或替换密钥并返回状态 |
 | POST `{action:'revokeRecoveryKey',proof}` | 需登录及当前密码 proof，200，撤销密钥并返回状态 |
 
-两种发码和两种重置成功体均为 `{ok:true}`。邮件状态只反映配置。为避免通过找回密码探测账号，后台使用 `waitUntil` 处理账号查询和投递，不论邮箱是否存在、服务商是否接受，都返回相同的 202 和相同格式的重置 Cookie。受理不保证送达。服务商未确认受理时验证码不可用。请提示用户查看垃圾邮件或使用恢复密钥。再次申请同类验证码会覆盖旧码。一个浏览器内每组同时只保存最近一次重置请求的 Cookie。
+两种发码和两种重置成功体均为 `{ok:true}`。邮件状态只反映配置。已登录的邮箱验证会等待服务商受理，失败时给出提示。为避免通过找回密码探测账号，重置请求使用 `waitUntil` 处理账号查询和投递，不论邮箱是否存在、服务商是否接受，都返回相同的 202 和相同格式的重置 Cookie。受理不保证送达。服务商未确认受理时验证码不可用。请提示用户查看垃圾邮件或使用恢复密钥。再次申请同类验证码会覆盖旧码。一个浏览器内每组同时只保存最近一次重置请求的 Cookie。
 
 错误体为 `{ok:false,error}`，不含数据库异常或用户输入。401 `invalid_credentials` 表示邮箱或密码不匹配，401 `sign_in_required` 表示需登录，400 `invalid_code` 表示码或密钥错误、过期、已使用或浏览器不匹配。其他错误包括 `invalid_input`、403 `forbidden`、429 `rate_limited` 和 Retry-After、503 `mail_unavailable` 及 503 `unavailable`。保留原注册接口的 409 `registration_unavailable`，重复注册不能覆盖凭据、密钥或当前会话，但该差异仍允许推断邮箱是否注册。
 

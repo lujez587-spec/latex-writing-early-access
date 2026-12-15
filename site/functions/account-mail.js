@@ -19,7 +19,9 @@ export function accountMailer(env, url, cohort) {
       '\n\nIt expires in 10 minutes. Never share this code. ' +
       'If you did not make this request, ignore this email.'
     const response = await fetch(postmark ? 'https://api.postmarkapp.com/email' : 'https://api.resend.com/emails', {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+      // This workerd version only supports manual or follow. Reject 3xx
+      // below. Never forward credentials to another URL.
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000),
       headers: {
         'Content-Type': 'application/json', Accept: 'application/json',
         ...(postmark ? { 'X-Postmark-Server-Token': postmark } : { Authorization: 'Bearer ' + resend })
@@ -28,10 +30,12 @@ export function accountMailer(env, url, cohort) {
         ? { From: from, To: email, Subject: subject, TextBody: text, TrackOpens: false, TrackLinks: 'None' }
         : { from, to: [email], subject, text })
     })
-    if (!response.ok) throw new Error('Mail unavailable')
-    const receipt = await response.json()
-    if (postmark ? receipt.ErrorCode !== 0 || !receipt.MessageID : !receipt.id) {
-      throw new Error('Mail unavailable')
+    const receipt = await response.json().catch(() => null)
+    if (!response.ok || !receipt || (postmark ? receipt.ErrorCode !== 0 || !receipt.MessageID : !receipt.id)) {
+      // Only numeric status values are safe. Providers can echo the recipient
+      // or other personal details in their error messages.
+      const reason = Number.isSafeInteger(receipt?.ErrorCode) ? receipt.ErrorCode : 0
+      throw Object.assign(new Error('Mail unavailable'), { deliveryStatus: response.status + '-' + reason })
     }
   }
 }
