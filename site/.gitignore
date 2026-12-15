@@ -1,2 +1,5 @@
 .env
 dist/
+wrangler.json
+.wrangler/
+.dev.vars

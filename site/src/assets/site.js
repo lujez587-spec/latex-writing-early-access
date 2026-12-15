@@ -1,114 +1,150 @@
 'use strict';
 
 const tracker = document.getElementById('umami-tracker');
-const pendingEvents = [];
+const eventsUrl = document.querySelector('meta[name="event-endpoint"]')?.content;
+const isGuide = Boolean(document.querySelector('[data-article]'));
+const params = new URLSearchParams(location.search);
+const source = isGuide || params.get('from') === 'guide' ? 'guide' : 'homepage';
+const isTest = params.get('qa') === '1';
 
-function sendEvent(name, data) {
-  const operation = window.umami?.track(name, data);
-  operation?.catch?.(() => {});
-}
+// Keep both automatic pageviews and optional custom events free of query strings.
+window.cleanAnalytics = (_type, payload) => {
+  const safe = { ...payload, url: isGuide ? '/overleaf-alternatives/' : '/' };
+  try { safe.referrer = new URL(payload.referrer).origin; } catch { safe.referrer = ''; }
+  return safe;
+};
 
-function track(name, data) {
-  if (!tracker) return;
-  if (typeof window.umami?.track === 'function') {
-    sendEvent(name, data);
-  } else if (pendingEvents.length < 12) {
-    pendingEvents.push([name, data]);
+function track(event, data = {}) {
+  // Neither collector may change a signup result or block a normal link.
+  if (eventsUrl) {
+    try {
+      fetch(eventsUrl, {
+        method: 'POST', keepalive: true, credentials: 'omit', referrerPolicy: 'origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event, ...data, source, test: isTest }),
+      }).catch(() => {});
+    } catch {}
+  }
+  if (tracker && !isTest) {
+    try { window.umami?.track?.(event, { ...data, source })?.catch?.(() => {}); } catch {}
   }
 }
 
-tracker?.addEventListener('load', () => {
-  for (const [name, data] of pendingEvents.splice(0)) sendEvent(name, data);
-});
-tracker?.addEventListener('error', () => {
-  pendingEvents.length = 0;
-});
+if (isGuide) {
+  document.querySelectorAll('a[href^="../#"]').forEach(a => {
+    const target = new URL(a.href);
+    target.searchParams.set('from', 'guide');
+    if (isTest) target.searchParams.set('qa', '1');
+    a.href = target.href;
+  });
+}
 
-const waitlist = document.querySelector('[data-waitlist]');
-const planInterest = waitlist?.elements.namedItem('plan');
-
+const form = document.querySelector('form[data-waitlist][action]');
+const planField = form?.elements.namedItem('plan');
+const label = form?.querySelector('[data-submit-label]');
+const isPrivate = () => planField?.value === 'private';
+function reflectPlan() {
+  if (!form) return;
+  label.textContent = isPrivate() ? 'Request a conversation' : 'Join the waitlist';
+  document.getElementById('private-note').hidden = !isPrivate();
+}
 function handlePricingClick(event) {
   if (!(event.target instanceof Element)) return;
   const link = event.target.closest('a[data-pricing-nav], a[data-price]');
   if (!link) return;
-
   const plan = link.dataset.price;
-  if (plan) {
-    track('pricing_click', { placement: 'plan', plan });
-    if (link.dataset.payment) track('payment_link_click', { plan });
-    if (event.type === 'click' && !link.dataset.payment && planInterest) planInterest.value = plan;
-    return;
+  if (!plan) return track('pricing_click', { placement: link.dataset.pricingNav });
+  track('pricing_click', { placement: 'plan', plan });
+  if (link.dataset.payment) return track('payment_link_click', { plan });
+  if (event.type === 'click' && planField && !form.querySelector('fieldset').disabled) {
+    planField.value = plan;
+    planField.dispatchEvent(new Event('change'));
   }
-  track('pricing_click', { placement: link.dataset.pricingNav });
 }
-
 document.addEventListener('click', handlePricingClick);
-document.addEventListener('auxclick', (event) => {
+document.addEventListener('auxclick', event => {
   if (event.button === 1) handlePricingClick(event);
 });
 
-if (waitlist?.hasAttribute('action')) {
-  const fieldset = waitlist.querySelector('fieldset');
+if (form) {
+  const email = form.elements.namedItem('email');
+  const fieldset = form.querySelector('fieldset');
   const status = document.getElementById('waitlist-status');
-
-  function setStatus(state, message) {
+  const error = document.getElementById('email-error');
+  form.elements.namedItem('source').value = source;
+  form.noValidate = true;
+  function say(state = '', message = '') {
     status.dataset.state = state;
     status.textContent = message;
   }
+  function invalid(message = '') {
+    error.textContent = message;
+    email.setAttribute('aria-invalid', String(!!message));
+    if (message) email.focus();
+  }
+  email.addEventListener('input', () => { invalid(); say(); });
+  planField.addEventListener('change', () => { reflectPlan(); say(); });
+  reflectPlan();
 
-  waitlist.addEventListener('submit', async (event) => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (fieldset.disabled) return;
-
-    const fields = new FormData(waitlist);
+    if (fieldset.disabled || form.elements.namedItem('_gotcha').value) return;
+    email.value = email.value.trim();
+    if (!email.validity.valid || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) {
+      invalid('Enter your full email address, for example alex@university.edu.');
+      return;
+    }
+    invalid();
+    const fields = new FormData(form);
+    const plan = planField.value;
+    const inquiry = isPrivate();
+    if (isTest) fields.set('source', 'internal-test');
+    fields.set('request', inquiry ? 'private-inquiry' : 'waitlist');
     fieldset.disabled = true;
-    setStatus('pending', 'Submitting…');
-
+    form.setAttribute('aria-busy', 'true');
+    label.textContent = 'Sending…';
+    say('pending', 'Sending your request…');
     try {
-      const response = await fetch(waitlist.action, {
-        method: 'POST',
-        body: fields,
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(12000),
+      const response = await fetch(form.action, {
+        method: 'POST', body: fields, headers: { Accept: 'application/json' },
+        referrerPolicy: 'origin', signal: AbortSignal.timeout(18000),
       });
       if (!response.ok) {
-        setStatus('error', response.status === 429
-          ? 'Too many attempts. Please wait a moment and try again.'
-          : 'The waitlist could not accept your email. Check it and try again.');
+        say('error', response.status === 429
+          ? 'Too many attempts. Please wait a minute and try again.'
+          : 'We couldn’t save your request. Check your details and try again.');
         return;
       }
-
       const receipt = await response.json();
-      if (!receipt || receipt.ok === false || receipt.error || receipt.errors?.length) {
-        setStatus('error', 'The waitlist could not confirm your signup. Please try again.');
+      if (receipt?.ok !== true || receipt.error || receipt.errors?.length) {
+        say('error', 'We couldn’t confirm receipt. Your email is still here so you can retry.');
         return;
       }
-
-      waitlist.reset();
-      setStatus('success', 'You’re on the list. Thanks for your interest in PaperHarbor.');
-      const plan = fields.get('plan');
+      form.reset();
+      say('success', inquiry ? 'Inquiry received. We’ll follow up about your lab’s deployment.' :
+        'You’re on the waitlist. We’ll email you when early access opens.');
       track('waitlist_submit', plan ? { plan } : {});
     } catch {
-      setStatus('error', 'We couldn’t confirm your signup. Please check your connection and try again.');
+      say('error', 'We couldn’t confirm receipt. Check your connection and try again.');
     } finally {
+      form.removeAttribute('aria-busy');
       fieldset.disabled = false;
+      reflectPlan();
     }
   });
 }
 
 const article = document.querySelector('[data-article]');
-if (article && tracker) {
+if (article && (tracker || eventsUrl)) {
   function captureRead() {
     const bounds = article.getBoundingClientRect();
-    const midpoint = bounds.top + bounds.height / 2;
-    if (document.visibilityState !== 'visible' || bounds.bottom <= 0 || midpoint > window.innerHeight) return;
-
+    if (document.visibilityState !== 'visible' || bounds.bottom <= 0 ||
+        bounds.top + bounds.height / 2 > window.innerHeight) return;
     window.removeEventListener('scroll', captureRead);
     window.removeEventListener('resize', captureRead);
     document.removeEventListener('visibilitychange', captureRead);
-    track('article_read', { slug: 'overleaf-alternatives' });
+    track('article_read');
   }
-
   window.addEventListener('scroll', captureRead, { passive: true });
   window.addEventListener('resize', captureRead);
   document.addEventListener('visibilitychange', captureRead);

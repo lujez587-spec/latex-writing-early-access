@@ -1,47 +1,56 @@
-# PaperHarbor landing site
+# PaperHarbor 落地页
 
-PaperHarbor is a working name for a proposed LaTeX workspace. This directory contains a static English homepage and the article *Open-source Overleaf Alternatives in 2026 (Self-Hosted)*.
+静态英文首页和[对比文章](https://latex-writing-early-access.pages.dev/overleaf-alternatives/)由 Node.js 编译，共用 FAQ 数据源生成可见问题和 JSON-LD。字体本地提供，许可文件随附。两个可选的 Cloudflare Pages Functions 处理报名和事件。
 
-## Build and preview
+## 看页面
 
-Requires Node.js 22.9+ and Python 3 for this preview command. The build has no runtime dependencies.
+在本目录使用 Node.js 22.13+ 和 Python 3。首次检出默认关闭表单、跟踪和付款。静态预览只检查内容与排版，没有 Functions。
 
 ```sh
+npm test
 npm run build
-python3 -m http.server 8315 --directory dist
+python3 -m http.server 8315 --bind 127.0.0.1 --directory dist
 ```
 
-Open [the local homepage](http://localhost:8315/) and [the local guide](http://localhost:8315/overleaf-alternatives/). A static host can serve `dist/` with directory indexes. The full visible FAQ and its `FAQPage` JSON-LD share one source in `build.mjs`.
+打开[首页](http://127.0.0.1:8315/)和[文章](http://127.0.0.1:8315/overleaf-alternatives/)。单元测试使用内存 SQLite，覆盖计数、去重、名单隔离和存储失败。
 
-## Build configuration
+## 看验证结果
 
-Set values in your shell or copy `.env.example` to `.env` and edit it, then rebuild. Every value is optional. All configured values can be seen in the public build. Use public IDs and URLs.
+登录 Cloudflare 账户，在 D1 的 `paperharbor-waitlist` 看名单，`paperharbor-events` 看事件。也可以在已登录 Wrangler 的终端执行下列**只读汇总**。不要把邮箱导出到仓库、公开工单或分析工具。
 
-| Variable | Purpose |
+```sh
+npm run signups
+npm run report
+```
+
+- 第一条按来源环境、用途、方案看累计数量。同一邮箱忽略大小写，首次选择保留。决策门只认 `live` 的 `waitlist`，还要人工排除无效、退订和机器人。咨询归 `private-inquiry`，测试归 `test`。
+- 第二条看 28 天内的四个事件，按 UTC 日汇总，不记录邮箱或完整网址。重复报名会多次触发成功事件。流量另看 Cloudflare Web Analytics。详见[运营口径](../docs/validation-plan.zh-CN.md)。
+- 受限名单只用于内测联系或回复咨询。处理撤回时，在名单库按邮箱参数化删除相应行，并同步受限副本和后续联系名单。表单未做邮箱所有权验证，未设置自动发信。
+
+## 构建配置
+
+从 `.env.example` 复制成本地 `.env`，不提交。构建输入只放公开标识与地址，禁止填 API 密钥。发布前确认使用正确账户、项目和数据库。现有站点已建库，不要重复创建。
+
+| 变量 | 用途 |
 | --- | --- |
-| `SITE_URL` | Final HTTPS origin. Enables absolute canonical and Open Graph URLs, sitemap generation, and a sitemap reference in `robots.txt`. |
-| `FORMSPREE_ENDPOINT` | A Formspree form endpoint matching `https://formspree.io/f/<form-id>`. Enables waitlist sign-ups. |
-| `UMAMI_SCRIPT_URL` and `UMAMI_WEBSITE_ID` | The HTTPS URL and website UUID in your Umami installation’s tracker snippet. Both are required to enable analytics. |
-| `UMAMI_HOST_URL` | Optional HTTPS collector origin if it differs from the script origin. |
-| `PAYMENT_LINK_SOLO` and `PAYMENT_LINK_TEAM` | Optional public HTTPS checkout links for a Solo or Team offer. Only configure links once the actual offers and terms match the published copy and you intend to accept payment. |
+| SITE_URL | 正式 HTTPS 源站，不带子路径。用于 canonical、站点地图、robots 和生产环境识别。 |
+| GOOGLE_SITE_VERIFICATION | Google 提供的 HTML 元标记内容，保留验证时所用的值。 |
+| CF_EVENTS=1、METRICS_DB_ID | 启用本站计数，绑定名 METRICS。 |
+| CF_WAITLIST=1、WAITLIST_DB_ID | 绑定独立的名单库 LIST。未配置表单时，网站关闭报名。 |
+| FORMSPREE_ENDPOINT | 选配形如 `https://formspree.io/f/表单ID` 的公开地址。配置后优先于 Cloudflare，隐私说明随之更新。旧名单需单独保存和去重，切换前确认收件箱回执。 |
+| UMAMI_SCRIPT_URL、UMAMI_WEBSITE_ID、UMAMI_HOST_URL | 可选接入 Umami，第三项仅适用于独立收集域。 |
+| CHECKOUT_MODE、PAYMENT_LINK_FREE、PAYMENT_LINK_SOLO、PAYMENT_LINK_TEAM | 默认 off，未填链接时按钮指向候补。test 只接受 Stripe 测试链接，live 只接受直接生产链接，不带查询参数。Free 仅接零金额登记。 |
+| EARLY_ACCESS_TERMS | Solo 或 Team 开启收款前配置一次性预售的权益、金额、交付、退款、联系方式等条款页。不要把订阅链接接到一次性预售文案上。 |
 
-Awaiting Formspree keeps the form disabled. Plans with no checkout link show waitlist interest CTAs. Private is an inquiry via the waitlist with the Private plan preselected. The conditional integrations make no third-party calls in an unconfigured build. An enabled form supports native POST without JavaScript and uses AJAX for inline submission, success, and error states with JavaScript. Optional fonts are served locally under their included OFL license files.
+首次在新账号搭建时，先选定独立的 Pages 项目，在 `build.mjs` 调整项目名及链接。使用 `npx wrangler d1 create` 分别创建上述两库，填入各自 ID。仅在对应空库执行 `analytics/schema.sql`（事件）和 `analytics/waitlist.sql`（名单）。当前站点使用 Direct Upload，推送 GitHub 不会自动发布。
 
-Formspree and Umami integration references are available in the [Formspree AJAX docs](https://help.formspree.io/articles/building-your-form/submit-forms-with-javascript-ajax/) and [Umami tracker configuration docs](https://docs.umami.is/docs/tracker-configuration).
+```sh
+npm run pages
+npx --yes wrangler@4.173.1 pages deploy dist --project-name latex-writing-early-access --branch review-forms
+# 预览验收后，发布已检查的同一份构建
+npx --yes wrangler@4.173.1 pages deploy dist --project-name latex-writing-early-access --branch main
+```
 
-## Events
+`npm run pages` 生成的 `wrangler.json` 只供本地发布使用。预览域的事件自动记为测试。用 `/?qa=1` 和 `/overleaf-alternatives/?qa=1` 测试，使用虚构的 example.com 地址。预览域的 Cloudflare 表单只收带测试标记的提交。更换正式域名时更新 SITE_URL、重建、重做 Google 验证并提交新站点地图。
 
-| Umami event | Trigger |
-| --- | --- |
-| `waitlist_submit` | The AJAX form receives a successful Formspree response. Sends the selected `plan` when present. |
-| `pricing_click` | A visitor activates a Pricing navigation link or a pricing card CTA. Sends its `placement` and, for plan CTAs, the `plan`. |
-| `payment_link_click` | A visitor opens a configured checkout link. Sends the `plan`. This measures clicks to checkout. |
-| `article_read` | The viewport reaches the midpoint of the visible article body, once per document load. Sends the article `slug`. |
-
-Custom tracking sends no submitted email address to Umami. Umami’s default pageviews can serve as the funnel denominator. No analytics script is loaded until configured.
-
-## Local verification
-
-- In the default build, verify the disabled form and its status, the five pricing cards, the guide links, the FAQ disclosures, and the absence of payment links.
-- With locally intercepted Formspree and Umami requests, exercise pending, success, validation, retry, and rate-limit states. Check that analytics records only the expected events and that a configured checkout opens in a new tab.
-- Before enabling external integrations publicly, verify the intended Formspree inbox, check the Umami dashboard from the deployed hostname, and validate the destination and terms for each real checkout link.
+[Cloudflare Pages 统计](https://developers.cloudflare.com/pages/how-to/web-analytics/) · [Formspree AJAX](https://help.formspree.io/articles/building-your-form/submit-forms-with-javascript-ajax/) · [Umami 配置](https://docs.umami.is/docs/tracker-configuration)

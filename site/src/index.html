@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Overleaf Alternatives for Research Teams | PaperHarbor</title>
-  <meta name="description" content="Exploring Overleaf alternatives? Compare open-source, self-hosted LaTeX editors and see the proposed self-hosted, managed, and private PaperHarbor plans.">
+  <meta name="description" content="Looking for Overleaf alternatives for your lab? Compare proposed PaperHarbor plans for collaborative LaTeX writing on your own server or with managed hosting.">
   <meta property="og:title" content="Overleaf Alternatives for Research Teams | PaperHarbor">
-  <meta property="og:description" content="A guide to self-hosted LaTeX editors and a proposal for an open-source research workspace.">
+  <meta property="og:description" content="Explore PaperHarbor’s proposed managed and self-hosted LaTeX plans for writing papers with coauthors.">
   <meta property="og:type" content="website">
   {{PAGE_URL}}
   <meta name="theme-color" content="#fcf8ef">
@@ -15,8 +15,8 @@
   <link rel="preload" href="./assets/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/work-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./assets/site.css">
-  {{UMAMI_SCRIPT}}
   <script defer src="./assets/site.js"></script>
+  {{UMAMI_SCRIPT}}
   {{FAQ_SCHEMA}}
 </head>
 <body>
@@ -26,11 +26,12 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="status-dot"></span> A prelaunch project for research teams</p>
+          <p class="eyebrow"><span class="status-dot"></span> PaperHarbor · Prelaunch</p>
           <h1>Overleaf alternatives <em>for research teams.</em></h1>
-          <p class="lead">PaperHarbor is a proposed LaTeX workspace for writing and reviewing papers together. We’re exploring an open-source self-hosted edition and managed plans for labs that want someone else to run the server.</p>
+          <p class="lead">Overleaf Free lets you invite one collaborator per project. What happens when a third author joins the paper?</p>
+          <p class="hero-proposal">We’re planning a shared LaTeX workspace for your lab. You could run it yourself or leave the server to us and focus on writing.</p>
           <div class="button-row">
-            <a class="button" href="#waitlist">Join the waitlist <span aria-hidden="true">↗</span></a>
+            {{WAITLIST_CTA}}
             <a class="text-link" href="./overleaf-alternatives/">Compare the alternatives <span aria-hidden="true">→</span></a>
           </div>
         </div>
@@ -57,24 +58,24 @@
     <section class="wrap foundation" id="approach" aria-labelledby="approach-title">
       <div>
         <p class="eyebrow">The project</p>
-        <h2 id="approach-title">Run it on your terms.</h2>
+        <h2 id="approach-title">Who runs the server?</h2>
       </div>
       <div>
-        <p>We’re evaluating <a href="https://github.com/ayaka-notes/ayakaleaf-pro">Ayakaleaf Pro</a>, an independent AGPL-3.0 project built on Overleaf Community Edition. Its upstream documentation lists Git integration, track changes, and sandboxed compilation. Deployment and feature validation are still pending for PaperHarbor.</p>
-        <p>We’re designing for three needs: self-hosting on infrastructure you control, a managed workspace for individuals and teams, and a dedicated deployment for organizations.</p>
-        <p>Our onboarding goal is under five minutes from sign-up to a first PDF and a collaborator invitation, with a first-run checklist. If a compile fails, we plan to show a plain-language explanation and a retry button. This experience has not yet been built or tested.</p>
+        <p>With self-hosting, your lab would manage the server, updates and backups. On a managed plan, PaperHarbor would handle those tasks. For labs that need a dedicated installation on their own servers, we’re exploring a Private plan with deployment support.</p>
+        <p>We’re evaluating <a href="https://github.com/ayaka-notes/ayakaleaf-pro">Ayakaleaf Pro</a>, an independent AGPL-3.0 project built on Overleaf Community Edition. Its documentation lists Git integration, tracked changes and sandboxed compilation. We still need to test these features in PaperHarbor.</p>
+        <p>Our goal is to help you compile your first PDF and invite a coauthor within five minutes of signing up. We plan to test a short checklist and plain-language guidance for failed builds. The editor is still in planning.</p>
       </div>
     </section>
 
-    <section class="wrap home-guide" aria-labelledby="compare-title">
+    <section class="wrap home-guide plan-comparison" aria-labelledby="compare-title">
       <div>
         <p class="eyebrow">Compare approaches</p>
-        <h2 id="compare-title">Cloud convenience or your own infrastructure.</h2>
-        <p>PaperHarbor is a proposal; its features and prices are not yet validated. Overleaf's published terms may change. <a href="https://www.overleaf.com/user/subscription/plans?plan=individual">Cloud plans</a> · <a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">On-premises comparison</a></p>
+        <h2 id="compare-title">What changes when your lab hosts LaTeX?</h2>
+        <p>Overleaf publishes its <a href="https://www.overleaf.com/user/subscription/plans?plan=individual">cloud plans</a> and provides Server Pro pricing <a href="https://www.overleaf.com/for/contact-sales">by quote</a>. If you’re considering an Overleaf Server Pro alternative, check who manages the server and how it isolates compiles. Compare the <a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">official on-premises editions</a> with our proposal below.</p>
         <div class="comparison"><table>
           <thead><tr><th scope="col">Feature</th><th scope="col">PaperHarbor (planned)</th><th scope="col">Overleaf Free</th><th scope="col">Server Pro</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Price</th><td data-label="PaperHarbor (planned)">Self-hosted software free; hosted from free to proposed paid plans below.</td><td data-label="Overleaf Free">Free cloud plan.</td><td data-label="Server Pro">Contact sales for a quote.</td></tr>
+            <tr><th scope="row">Price</th><td data-label="PaperHarbor (planned)">Free self-hosted software. Free and paid managed plans.</td><td data-label="Overleaf Free">Free cloud plan.</td><td data-label="Server Pro">Contact sales for a quote.</td></tr>
             <tr><th scope="row">Hosting</th><td data-label="PaperHarbor (planned)">Self-hosted, managed or private options proposed.</td><td data-label="Overleaf Free">Overleaf cloud.</td><td data-label="Server Pro">On-premises in your environment.</td></tr>
             <tr><th scope="row">Collaborators</th><td data-label="PaperHarbor (planned)">No plan-based self-hosted limit; hosted limits depend on plan.</td><td data-label="Overleaf Free">One invited collaborator per project.</td><td data-label="Server Pro">Subject to license and quote.</td></tr>
             <tr><th scope="row">Track changes</th><td data-label="PaperHarbor (planned)">Listed by proposed upstream; integration still to be tested.</td><td data-label="Overleaf Free">Not included.</td><td data-label="Server Pro">Included.</td></tr>
@@ -97,22 +98,22 @@
             <h3>Self-hosted</h3>
             <p class="price"><strong>Free</strong><span>software</span></p>
             <ul>
-              <li>Planned access to the full upstream feature set</li>
+              <li>Open-source LaTeX editor</li>
               <li>No plan-based collaborator limit</li>
               <li>You run and maintain the server</li>
             </ul>
-            <a class="button button-outline plan-button" href="#waitlist" data-price="self-hosted">Self-hosted interest <span aria-hidden="true">↗</span></a>
+            {{SELF_CTA}}
           </article>
           <article class="plan">
             <p class="plan-kind">Managed hosting</p>
             <h3>Free</h3>
-            <p class="price"><strong>¥0</strong><span>per month</span></p>
+            <p class="price"><strong>$0</strong><span>per month</span></p>
             <ul>
               <li>Target of about 2 collaborators</li>
               <li>60 seconds per compile</li>
               <li>Limited active projects</li>
             </ul>
-            <a class="button button-outline plan-button" href="#waitlist" data-price="hosted-free">Free plan interest <span aria-hidden="true">↗</span></a>
+            {{FREE_CTA}}
           </article>
           <article class="plan plan-featured">
             <p class="plan-kind">Managed hosting</p>
@@ -146,7 +147,7 @@
               <li>Dedicated database and backups</li>
               <li>Service-level agreement</li>
             </ul>
-            <a class="button button-outline plan-button" href="#waitlist" data-price="private">Private deployment inquiry <span aria-hidden="true">↗</span></a>
+            {{PRIVATE_CTA}}
           </article>
         </div>
         {{PAYMENT_STATUS}}
@@ -166,14 +167,17 @@
       <div class="wrap waitlist-grid">
         <div>
           <p class="eyebrow">Early access</p>
-          <h2 id="waitlist-title">Tell us how you’d use it.</h2>
+          <h2 id="waitlist-title">Which plan fits your team?</h2>
           <p>{{WAITLIST_INTRO}}</p>
         </div>
         <form method="post" {{WAITLIST_ACTION}} data-waitlist>
           <fieldset {{WAITLIST_DISABLED}}>
             <legend class="visually-hidden">Join the waitlist</legend>
+            <input type="hidden" name="source" value="homepage">
+            <input type="text" name="_gotcha" hidden tabindex="-1" autocomplete="off">
             <label for="email">Work or personal email</label>
-            <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.edu">
+            <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.edu" aria-describedby="email-error">
+            <p id="email-error" aria-live="polite"></p>
             <label for="plan">Plan interest <span>· Optional</span></label>
             <select id="plan" name="plan">
               <option value="">Still deciding</option>
@@ -183,7 +187,8 @@
               <option value="team">Team</option>
               <option value="private">Private</option>
             </select>
-            <button class="button" type="submit">Join the waitlist <span aria-hidden="true">↗</span></button>
+            <p id="private-note" hidden>We’ll use your email to follow up about a dedicated deployment. Please keep manuscripts and server credentials private.</p>
+            <button class="button" type="submit"><span data-submit-label>Join the waitlist</span> <span aria-hidden="true">↗</span></button>
           </fieldset>
           <p class="form-status" id="waitlist-status" role="status" aria-live="polite">{{WAITLIST_MESSAGE}}</p>
           {{WAITLIST_PRIVACY}}

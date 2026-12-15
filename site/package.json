@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node --env-file-if-exists=.env build.mjs"
+    "test": "node --test check.test.mjs",
+    "build": "node --env-file-if-exists=.env build.mjs",
+    "pages": "node --env-file=.env build.mjs --pages",
+    "report": "npx --yes wrangler@4.173.1 d1 execute paperharbor-events --remote --command=\"$(cat analytics/report.sql)\"",
+    "signups": "npx --yes wrangler@4.173.1 d1 execute paperharbor-waitlist --remote --command=\"SELECT cohort, kind, plan, count(*) AS requests FROM requests GROUP BY cohort, kind, plan ORDER BY cohort, kind, plan\""
   },
   "engines": {
     "node": ">=22.9"

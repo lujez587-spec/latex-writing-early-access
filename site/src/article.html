@@ -15,8 +15,8 @@
   <link rel="preload" href="../assets/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../assets/work-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../assets/site.css">
-  {{UMAMI_SCRIPT}}
   <script defer src="../assets/site.js"></script>
+  {{UMAMI_SCRIPT}}
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -79,7 +79,8 @@
         </section>
 
         <section id="git-bridges">
-          <h2>Three Git bridges for Overleaf CE</h2>
+          <h2>Three Overleaf Community Edition Git bridges</h2>
+          <p>Already running a self-hosted Overleaf instance? If your lab just needs to edit locally and push changes back, a Git bridge may save you a full migration.</p>
           <p>A bridge is an add-on for an existing Overleaf installation. It can make Git pull and push available to authors who prefer local editors. These implementations use Overleaf’s web API, so pin your CE version and test authentication, file renames, binary assets, and concurrent edits on a disposable project first. The upstream readmes describe editor interruptions when Git updates a file from outside the editor.</p>
           <ul class="project-list">
             <li><strong>chazeon/olgitbridge</strong> documents support for the Overleaf v4 frontend. It’s a candidate for teams maintaining that generation of CE. <a href="https://github.com/chazeon/olgitbridge">Repository</a></li>
@@ -90,6 +91,7 @@
 
         <section id="hosted">
           <h2>When hosted LaTeX is the better fit</h2>
+          <p>For a free Overleaf alternative, count the people who need to edit the same project and time a full compile of your paper. Compare those numbers with each free plan’s limits before asking every coauthor to switch.</p>
           <p><strong>Overleaf’s official hosted editor</strong> handles the server and supports collaborative editing and templates. Compare plans if compile time, project history, and integrations are important. Check the plan your coauthors or institution will actually use. <a href="https://www.overleaf.com/user/subscription/plans">Overleaf plans</a></p>
           <p><strong>LaTeX.to</strong> provides a browser-based LaTeX editor and document converter without requiring a login for its advertised editing workflow. It’s worth a look for a quick typesetting task or a single document conversion. Check how it loads its runtime and TeX assets if your network is restricted. <a href="https://latex.to/">LaTeX.to</a> · <a href="https://latex.to/privacy/">Technical and privacy details</a></p>
           <p><strong>inscrive.io</strong> offers a hosted collaborative editor. Its website lists EU storage and compilation, comments on source and PDFs, and suggested changes. Ask for the current plan and institutional documentation if you need a data processing agreement or specific retention terms. <a href="https://inscrive.io/">inscrive.io</a></p>
@@ -110,8 +112,8 @@
     <section class="article-end">
       <div class="wrap">
         <h2>Help shape PaperHarbor.</h2>
-        <p>We’re evaluating a self-hosted edition and managed LaTeX plans. Share which option your team would use.</p>
-        <a class="button" href="../#waitlist">Join the waitlist <span aria-hidden="true">↗</span></a>
+        <p>{{ARTICLE_INVITE}}</p>
+        {{WAITLIST_CTA}}
       </div>
     </section>
   </main>
