@@ -1,8 +1,8 @@
 # PaperHarbor · 你写论文，我管服务器
 
-[开始写作](https://latex-writing-early-access.pages.dev/write/) · [访问首页](https://latex-writing-early-access.pages.dev/) · [阅读 2026 自托管对比](https://latex-writing-early-access.pages.dev/overleaf-alternatives/) · [审查与验收](docs/status.zh-CN.md)
+[开始写作](https://paperharbor.org/write/) · [访问首页](https://paperharbor.org/) · [阅读 2026 自托管对比](https://paperharbor.org/overleaf-alternatives/) · [审查与验收](docs/status.zh-CN.md)
 
-**处于阶段 0，个人写作已开放，团队托管接受候补。** 使用 [浏览器编辑器](docs/browser-writer.zh-CN.md) 免费写 LaTeX。先预览空白稿、模板或自己的文件，点 Open in editor 后注册或登录，马上在原稿上继续写作。编译与草稿只在当前浏览器，换设备前请下载源码。未提供云同步、协作或密码找回。PaperHarbor 与 Overleaf 和 Ayakaleaf 没有隶属关系。
+**处于阶段 0，个人写作已开放，团队托管接受候补。** 使用 [浏览器编辑器](docs/browser-writer.zh-CN.md) 免费写 LaTeX。先预览空白稿、模板或自己的文件，点 Open in editor 后注册或登录，马上在原稿上继续写作。编译与草稿都在当前浏览器。横屏平板支持分屏，竖屏可切换源码和 PDF。支持验证邮箱和找回密码。换设备或清理浏览器前，在 **My papers → Backups** 下载所有文稿。当前没有云同步或多人协作。PaperHarbor 与 Overleaf 和 Ayakaleaf 没有隶属关系。
 
 ## 为什么做
 

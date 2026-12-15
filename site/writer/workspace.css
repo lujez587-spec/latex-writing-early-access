@@ -1,0 +1,167 @@
+/* A static copy of each starter appears before the editing tools are needed. */
+.seedSheet{width:100%;margin:auto;overflow:hidden;box-shadow:0 1px 4px #15385924;background:white}
+.seedPage{display:block;width:121%;height:auto;margin:-19% -10.5% 0}
+.seedPage.wideMargins{width:155%;margin:-37% -27.5% 0}
+.seedCode{font:14px/1.72 var(--mono);padding:12px 0 22px;overflow:auto;overscroll-behavior:contain;height:100%;counter-reset:row}
+.seedCode>div{position:relative;counter-increment:row;padding:0 12px 0 48px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.72em}
+.seedCode>div:before{content:counter(row);position:absolute;left:0;width:34px;text-align:right;color:#586d8f}
+.seedCode .command{color:#5639a5}
+.seedCode .brace{color:#235fb0}
+.seedCode .comment{color:#526e7f;font-style:italic}
+#paperView{overflow-anchor:none}
+#moved{text-align:center;background:white;border:1px solid #c6daf5;border-radius:10px;padding:12px 15px;font-size:14px;margin:15px 0}
+#moved a,.inlineLink,#forgot,#protect,#viewRestored{color:#134bc5}
+.editing #moved{display:none}
+.editing body{height:var(--usable-height,100dvh);position:fixed;inset:var(--usable-top,0px) 0 auto;overscroll-behavior:none}
+.editing .mast{gap:12px}
+#paperName{flex:1;min-width:0;max-width:unset}
+.editing .mast>.spacer{display:none}
+#saved,.editing .user-area,.toolbar>svg,#back,.wordmark,.editing #layout{flex-shrink:0}
+#saved:empty{display:none}
+#layout{display:flex;padding:3px;background:#eef3fa;border:1px solid #e2eaf5;border-radius:10px;gap:2px}
+#layout button{font-size:13px;height:31px;min-width:70px;padding:0 11px;color:#445873;gap:6px;border-radius:7px}
+#layout button[aria-pressed=true]{background:white;color:#0a46c9;box-shadow:0 1px 4px #10264b22}
+#layout .icon{width:16px;height:16px}
+#panes[data-view=split] .panes{display:grid;grid-template-columns:minmax(0,var(--left,50%)) minmax(0,1fr);position:relative}
+.editing #panes[data-view=split] .panes{grid-template-rows:minmax(0,1fr)}
+.editing #panes:not([data-view=split]) .panes{display:flex}
+.editing #panes[data-view=source] .preview,.editing #panes[data-view=pdf] .source{display:none}
+.editing #panes[data-view=pdf] .preview{border:0}
+.editing #panes[data-view=pdf] .paperharbor-pdf-page{margin-inline:auto}
+#splitter{position:absolute;z-index:2;left:var(--left,50%);top:54px;bottom:0;transform:translateX(-50%);width:14px;cursor:col-resize;touch-action:none;display:flex;align-items:center;justify-content:center}
+#splitter:before{content:"";display:block;width:4px;height:56px;border-radius:20px;background:#9cb3d0;box-shadow:0 0 0 3px #edf4fc}
+#splitter:focus-visible{outline:none}
+#splitter:hover:before,#splitter:focus-visible:before,.resizing #splitter:before{background:#1560e6}
+.resizing body{user-select:none;cursor:col-resize}
+.editing .preview,.editing .source{container-type:inline-size}
+@container(max-width:510px){
+ .preview .pdfLabel{display:none}
+ .editing .toolbar{padding-inline:9px;gap:3px}
+ .editing #downloadPDF{font-size:13px;padding-inline:9px}
+ .editing .actions .divider{margin-inline:2px}
+ .editing #mainName{font-size:13px}
+}
+@container(max-width:402px){
+ .editing #pages:not([hidden])~#downloadPDF{font-size:0;padding:0 10px;gap:0}
+ .editing #pages:not([hidden])~#downloadPDF .icon{display:block}
+ .editing #pages:not([hidden])+#magnify .icon{width:15px}
+ .editing .toolbar #mainName{max-width:28%}
+ .editing .toolbar>.icon{display:none}
+ .editing .actions{gap:0}
+ .editing #downloadSource{padding-inline:4px}
+}
+#safety{display:flex;align-items:center;gap:6px}
+#safety button{gap:6px;font-size:13px;min-height:34px;padding-inline:9px}
+#safety .icon{height:16px;width:16px}
+#safety button:hover{background:#f1f6ff;color:#134fc7}
+#safety .active:after{content:"";width:7px;height:7px;border-radius:50%;background:#18825c}
+#safety #retrySave,#safety .failed{color:#a23218}
+#accountMenu{min-width:min(245px,83vw);box-shadow:0 10px 24px #152b5021}
+#accountMenu .icon{width:17px;height:17px}
+.passLabel,.libraryTools,.folderBox>div{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#forgot{font-size:13px;margin-top:10px}
+#token,#securityValue[inputmode=numeric]{font-variant-numeric:tabular-nums;letter-spacing:.11em}
+#token[type=password]{letter-spacing:normal}
+.inlineLink{font-size:14px;padding:10px 0;text-decoration:underline;text-underline-offset:3px}
+#credentials .inlineLink{margin-right:12px;font-size:13px}
+#security .inner,#backups .inner,#versions .inner{padding-top:30px}
+.accentIcon{width:48px;height:48px;margin:0 auto 16px;border-radius:15px;display:grid;place-items:center;color:var(--blue);background:#e9f2ff}
+#securityIntro,#backupIntro{overflow-wrap:anywhere;text-wrap:pretty}
+#securityForm{margin-top:15px}
+#securityLabel{font-weight:650;font-size:14px;display:block;margin-bottom:6px}
+#keyValue{font:14px/1.75 var(--mono);display:block;overflow-wrap:anywhere;user-select:all;padding:13px;background:#f0f6ff;border-radius:10px;margin-bottom:9px}
+#copyKey,#securitySubmit,#securityOther,#viewRestored{width:100%}
+#securitySubmit{margin-top:12px}
+#securityMessage:not(:empty),#backupMessage:not(:empty),#versionMessage:not(:empty){margin:12px 0 5px;color:#294d79;font-size:14px;background:#eff5ff;padding:10px 13px;border-radius:7px;text-align:left}
+#viewRestored{margin-top:12px}
+.libraryTools button{font-size:15px;min-height:43px}
+.libraryTools .plain{padding-inline:16px}
+.libraryTools .icon{width:17px}
+#items:empty{margin:8px 0}
+#backups{max-width:min(450px,calc(100vw - 28px))}
+.backupOptions{display:grid;margin:19px 0 14px;gap:10px}
+.backupOptions .icon{width:18px}
+.backupOptions button{min-height:45px;font-size:15px}
+.inner #backupNote,.folderBox p{font-size:13px;line-height:1.5;color:#4e6381;text-align:left}
+.folderBox{margin-top:17px;border-top:1px solid #dce6f4;padding-top:15px;font-size:15px}
+.folderBox p{margin-top:4px;overflow-wrap:anywhere}
+.folderBox button{padding-bottom:0;margin-right:12px}
+#versions{max-width:min(610px,calc(100vw - 28px))}
+#versions .inner{padding-top:44px}
+#versionsList{margin-top:18px;max-height:55dvh;overflow-y:auto}
+#versionsList details{border-top:1px solid var(--line);padding:2px 0}
+#versionsList summary{font-weight:600;color:#18365f;font-size:14px;padding:14px 0;cursor:pointer}
+#versionsList pre{font:13px/1.6 var(--mono);padding:10px 15px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:220px;overflow:auto;background:var(--pale)}
+#versionsList button{color:var(--blue);margin:10px 0}
+body:has(dialog[open]) .cm-editor{pointer-events:none}
+dialog{overscroll-behavior:contain}
+#accountMenu>button:disabled{color:#006242;opacity:1}
+@media(min-width:767px) and (max-width:1050px){
+ .editing .mast{padding:0 15px;gap:10px}
+ .editing .wordmark,.editing #divider{display:none}
+ #paperName{font-size:15px}
+ #layout button{padding:0 10px;min-width:64px}
+ #layout .icon{display:none}
+ #saved{font-size:13px}
+ .choices button{font-size:16px}
+ .choices button small{font-size:13px;line-height:1.35}
+}
+@media(pointer:coarse){
+ .actions button{min-width:39px;min-height:42px}
+ .editing .cm-editor{font-size:16px}
+ #splitter{width:20px}
+ #layout button{height:37px}
+ #user{width:40px;height:40px}
+ .close{width:40px;height:40px}
+ .editing .bottom{height:calc(48px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom)}
+ .editing #build,#safety button,#back,.editing #downloadPDF{min-height:40px}
+ #back,.mobileSwitch button{min-height:42px}
+ .editing #paperView{padding:13px}
+ #credentials label,#accountMenu>*,.inlineLink{font-size:15px}
+ .pick select{font-size:16px}
+}
+@media(max-width:766px){
+ #safety{gap:3px}
+ #safety button{padding:0 5px;gap:4px}
+ #safety #protect,.editing #paperName{display:none}
+ .editing .mast{gap:6px}
+ .editing .mast>.spacer{display:block}
+ .seedCode{font-size:14px}
+ .seedCode>div{padding-left:37px}
+ .seedCode>div:before{width:26px}
+ .editing .bottom{gap:4px;padding-inline:9px}
+ #job{white-space:nowrap;max-width:40vw;overflow:hidden;font-size:12px}
+ .editing #job{white-space:normal;line-height:1.16;font-size:12px;overflow-wrap:anywhere}
+ #build{padding-inline:5px}
+ .editing #safety .icon{display:none}
+ .editing .toolbar{padding-inline:9px}
+ .libraryTools button{padding-inline:9px;font-size:14px}
+ #layout{display:none}
+ #passLabel{margin-top:10px}
+}
+@media(max-width:500px){
+ #safety button{font-size:12px}
+ #build{font-size:12px}
+ #build .icon{display:none}
+ .editing .wordmark{display:none}
+ #saved{margin-left:auto}
+ #job{max-width:27vw}
+ .editing #job{max-width:28vw}
+ .editing .mobileSwitch{height:42px;flex:none}
+ .editing .mobileSwitch button{font-size:14px}
+ #safety:has(#retrySave:not([hidden])) #showVersions{display:none}
+}
+@media(max-width:357px){
+ #safety button{padding-inline:3px}
+ #safety{gap:1px}
+ .editing #job{max-width:24vw}
+ #credentials .inlineLink{display:block;padding:6px 0}
+ #securityTitle,#backupTitle,#versionTitle{font-size:26px}
+}
+.short-screen.editing .mast{height:43px}
+.short-screen.editing .mast #user{width:33px;height:33px}
+.short-screen.editing .toolbar{height:40px}
+.short-screen.editing .mobileSwitch{height:34px}
+.short-screen.editing .bottom{height:38px;padding-bottom:0}
+.short-screen.editing .notice{padding-block:4px}
+.short-screen.editing #splitter{top:40px}

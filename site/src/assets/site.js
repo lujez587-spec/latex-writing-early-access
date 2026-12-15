@@ -14,12 +14,13 @@ function writerUrl(path) {
 }
 document.querySelectorAll('[data-write]').forEach(a=>a.href=writerUrl(a.href));
 // Refresh the navigation after a session change, including a back/forward restoration.
-const writerLogin=document.querySelector('.git-link[data-write]');
-if(writerLogin){
-  const accountLabel=()=>fetch(writerUrl('/api/account'),{cache:'no-store'})
-    .then(response=>response.json()).then(({user})=>{writerLogin.textContent=user?'My papers':'Log in'}).catch(()=>{});
-  window.addEventListener('pageshow',accountLabel);
-}
+const writerLogins = document.querySelectorAll('.git-link[data-write]');
+window.addEventListener('pageshow', () => {
+  fetch(writerUrl('/api/account'), { cache:'no-store' })
+    .then(response => response.json())
+    .then(({ user }) => writerLogins.forEach(link => { link.textContent = user ? 'My papers' : 'Log in'; }))
+    .catch(() => {});
+});
 
 // Keep both automatic pageviews and optional custom events free of query strings.
 window.cleanAnalytics = (_type, payload) => {
@@ -165,25 +166,22 @@ if (article && (tracker || eventsUrl)) {
   captureRead();
 }
 
-// Keep the header usable without JavaScript and collapse it only once enhanced.
 document.documentElement.classList.add('js');
-const menu = document.querySelector('.menu-toggle');
-const nav = document.querySelector('.site-nav');
+const menu = document.querySelector('.mobile-menu');
 const toggle = (control, state = control.getAttribute('aria-expanded') !== 'true') => {
   control.setAttribute('aria-expanded', String(state));
 };
-menu.addEventListener('click', () => toggle(menu));
 document.addEventListener('click', event => {
-  if (!menu.contains(event.target)) toggle(menu, false);
+  if (menu.open && (!menu.contains(event.target) || event.target.closest('nav a'))) menu.open = false;
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
-    toggle(menu, false);
-    menu.focus();
+  if (event.key === 'Escape' && menu.open) {
+    menu.open = false;
+    menu.querySelector('summary').focus();
   }
 });
-nav.addEventListener('focusout', event => {
-  if (!nav.contains(event.relatedTarget) && event.relatedTarget !== menu) toggle(menu, false);
+menu.addEventListener('focusout', event => {
+  if (!menu.contains(event.relatedTarget)) menu.open = false;
 });
 
 const demo = document.querySelector('.demo');
@@ -279,11 +277,12 @@ if (demo) {
 }
 
 if (article) {
-  const toc = document.querySelector('.toc-toggle');
-  const anchors = [...document.querySelectorAll('#sections a')];
-  const sections = anchors.map(link => document.querySelector(link.hash));
-  toc.addEventListener('click', () => toggle(toc));
-  anchors.forEach(link => link.addEventListener('click', () => toggle(toc, false)));
+  const toc = document.querySelector('.contents-disclosure');
+  const anchors = [...document.querySelectorAll('.contents a')];
+  const sections = [...document.querySelectorAll('.contents-sidebar a')].map(link => document.querySelector(link.hash));
+  toc.addEventListener('click', event => {
+    if (event.target.closest('a')) toc.open = false;
+  });
   let current = -1;
   function markSection() {
     let index = 0;
@@ -292,7 +291,8 @@ if (article) {
     });
     if (index === current) return;
     current = index;
-    anchors.forEach((link, i) => i === index ? link.setAttribute('aria-current', 'location') : link.removeAttribute('aria-current'));
+    anchors.forEach(link => link.hash === '#' + sections[index].id
+      ? link.setAttribute('aria-current', 'location') : link.removeAttribute('aria-current'));
   }
   window.addEventListener('scroll', markSection, { passive: true });
   window.addEventListener('resize', markSection);

@@ -4,8 +4,12 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 const src = new URL('./src/', import.meta.url);
 const dist = new URL('./dist/', import.meta.url);
 const articlePath = 'overleaf-alternatives/';
-// Small enough to send in the document, avoiding a render-blocking round trip.
-const styles = await readFile(new URL('assets/site.css', src), 'utf8');
+// Send the first headings' glyphs with the styles so titles fit before the first paint.
+const [siteStyles, displayFont] = await Promise.all([
+  readFile(new URL('assets/site.css', src), 'utf8'),
+  readFile(new URL('assets/newsreader-hero.woff2', src)),
+]);
+const styles = siteStyles.replace('url("./newsreader-hero.woff2")', `url("data:font/woff2;base64,${displayFont.toString('base64')}")`);
 
 const faqs = [
   {
@@ -26,7 +30,7 @@ const faqs = [
   },
   {
     question: 'Where would my data be stored?',
-    answer: 'The free editor compiles and saves papers in your current browser. Download your source before clearing site data or switching devices. Your account stores an email address and a password verifier on Cloudflare. Self-hosted projects would stay on your own infrastructure.',
+    answer: 'Your current browser compiles and saves your papers. Before switching devices or clearing site data, go to My papers → Backups and download a copy. Cloudflare stores your account email and password verifier. Postmark delivers verification and password reset codes. Self-hosted papers would stay on your own infrastructure.',
   },
   {
     question: 'How much does PaperHarbor cost?',
@@ -123,19 +127,22 @@ function brand(prefix) {
 function header(prefix, isArticle) {
   const home = isArticle ? '../' : '';
   const article = isArticle ? './' : `./${articlePath}`;
-  return `<header class="site-header">
-    <div class="wrap header-inner">
-      ${brand(prefix)}
-      <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="false"><span></span><span></span></button>
-      <nav class="site-nav" id="navigation" aria-label="Main">
+  const navigation = `
         <a href="${home}#approach">Hosting</a>
         <a href="${home}#compare">Compare</a>
         <a href="${home}#pricing" data-pricing-nav="header">Pricing</a>
         <a href="${article}"${isArticle ? ' aria-current="page"' : ''}>2026 guide</a>
         <a href="${home}#faq">FAQ</a>
-        <a href="/write/?login=1" class="git-link" data-write>Log in</a>
-      </nav>
+        <a href="/write/?login=1" class="git-link" data-write>Log in</a>`;
+  return `<header class="site-header">
+    <div class="wrap header-inner">
+      ${brand(prefix)}
+      <nav class="site-nav" aria-label="Main">${navigation}</nav>
       ${primaryCta(true)}
+      <details class="mobile-menu">
+        <summary class="menu-toggle" aria-label="Toggle navigation"><span></span><span></span></summary>
+        <nav class="site-nav" aria-label="Main">${navigation}</nav>
+      </details>
     </div>
   </header>`;
 }
@@ -174,15 +181,15 @@ function footer(prefix) {
 async function demoMarkup() {
   const examples = ['waves','tides','depth'];
   const pages = await Promise.all(examples.map(async (file, i) => {
-    const [source, png] = await Promise.all([
+    const [source, png, initialPreview] = await Promise.all([
       readFile(new URL('assets/' + file + '.tex', src), 'utf8'),
       readFile(new URL('assets/' + file + '-page.png', src)),
+      i ? null : readFile(new URL('assets/' + file + '-page.webp', src)),
     ]);
-    // Reserve the actual page size from PNG IHDR. Only the visible sample is on the critical path.
+    // The WebP files are lossless encodings of the PDF's full-resolution PNG previews.
     const size = `width="${png.readUInt32BE(16)}" height="${png.readUInt32BE(20)}"`;
-    const loading = i ? 'loading="lazy" decoding="async"' : 'loading="eager" fetchpriority="high"';
-    // Send the first page with the HTML to avoid an extra round trip before the mobile preview appears.
-    const image = i ? `./assets/${file}-page.png` : 'data:image/png;base64,' + png.toString('base64');
+    const loading = i ? 'loading="lazy" decoding="async"' : 'loading="eager"';
+    const image = i ? `./assets/${file}-page.webp` : 'data:image/webp;base64,' + initialPreview.toString('base64');
     const lines = source.trimEnd().split('\n').map(line => {
       const html = escapeHtml(line).replace(/(\\[a-z]+)|(\{[^{}]*?\})/gi, (match, cmd) =>
         cmd ? '<span>' + cmd + '</span>' : '<i>' + match + '</i>');
@@ -304,8 +311,24 @@ const home = await page('index.html', './', homeUrl, {
     ? '<p class="privacy">By submitting, you agree to receive project updates or a reply to your inquiry. Formspree processes your email, plan and sign-up source. Reply to any update to opt out. <a href="https://formspree.io/legal/privacy-policy/">Formspree privacy policy</a></p>'
     : '',
 });
-const article = await page('article.html', '../', articleUrl);
+const guideSections = [
+  ['shortlist', 'Shortlist'],
+  ['ayakaleaf', 'Ayakaleaf Pro'],
+  ['overleaf-ce', 'Overleaf Community Edition'],
+  ['aldine', 'Aldine'],
+  ['git-bridges', 'Three Git bridges'],
+  ['hosted', 'Hosted options'],
+  ['evaluation', 'Migration checklist'],
+];
+const article = await page('article.html', '../', articleUrl, {
+  ARTICLE_SECTIONS: guideSections.map(([id, label]) => `<a href="#${id}">${label}</a>`).join('\n          '),
+});
 
+// Discard generated routes and hashed bundles that belong to an earlier build.
+await Promise.all([
+  rm(new URL('_redirects', dist), { force: true }),
+  rm(new URL('write/chunks/', dist), { recursive: true, force: true }),
+]);
 await mkdir(new URL(articlePath, dist), { recursive: true });
 await Promise.all([
   writeFile(new URL('_routes.json', dist), JSON.stringify({ version: 1, include: ['/api/account', metrics && '/api/event', nativeList && '/api/waitlist'].filter(Boolean), exclude: [] })),
@@ -318,6 +341,15 @@ await Promise.all([
     : rm(new URL('sitemap.xml', dist), { force: true }),
 ]);
 await buildWriter();
+if (siteOrigin === 'https://paperharbor.org') {
+  // Never move old /write/ sessions automatically. IndexedDB is origin-scoped.
+  await writeFile(new URL('_redirects', dist), [
+    'https://www.paperharbor.org/* https://paperharbor.org/:splat 301',
+    'https://latex-writing-early-access.pages.dev/ https://paperharbor.org/ 302',
+    'https://latex-writing-early-access.pages.dev/overleaf-alternatives/* https://paperharbor.org/overleaf-alternatives/:splat 302',
+    ''
+  ].join('\n'));
+}
 console.log('Built PaperHarbor home, guide and browser editor.');
 console.log(`Waitlist: ${form ? 'configured' : 'disabled'}. Cloudflare events: ${!!metrics}. Umami: ${!!analytics}. Checkout links: ${checkouts.length}.`);
 if (process.argv.includes('--pages')) {

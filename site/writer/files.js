@@ -44,7 +44,7 @@ function keyFor(name) {
   return name.normalize('NFC').toLowerCase()
 }
 
-function checkPaths() {
+export function checkPaths() {
   const paths = new Map()
   const explicit = new Set()
   return (path, directory) => {

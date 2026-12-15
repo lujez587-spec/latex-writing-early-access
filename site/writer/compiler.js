@@ -1,5 +1,20 @@
 // One running job. Cancelling a run terminates its worker, including TeX loops.
-let pack, worker, ready, pending
+let worker, ready, pending
+const archives=__TEX_ARCHIVES__
+const packs=[]
+function pack(index){
+  return packs[index]??=getPack(archives[index]).catch(e=>{packs[index]=undefined;throw e})
+}
+async function getPack({url,hash}){
+  try{
+    const r=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(90000)})
+    if(!r.ok)throw Error()
+    const bytes=new Uint8Array(await r.arrayBuffer())
+    const actual=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
+    if(!actual.every((n,i)=>n===parseInt(hash.slice(i*2,i*2+2),16)))throw Error()
+    return bytes
+  }catch{throw new Error('Could not load the LaTeX tools. Check your connection and retry.')}
+}
 const abort = () => new DOMException('Stopped','AbortError')
 function reset(problem) {
   worker?.terminate()
@@ -22,17 +37,9 @@ function ask(message,timeout){
   })
 }
 async function load(){
-  if (!pack) {
-    try{
-      const r=await fetch('/write/tex-77728fd3.zip',{credentials:'omit',signal:AbortSignal.timeout(90000)})
-      if(!r.ok) throw Error()
-      const bytes=new Uint8Array(await r.arrayBuffer())
-      if(bytes.byteLength!==9600099)throw Error()
-      pack=bytes
-    }catch{throw new Error('Could not load the LaTeX tools. Check your connection and retry.')}
-  }
+  const starter=await pack(0)
   worker=new Worker('/write/engine.js',{type:'module'})
-  if(!(await ask({pack},30000)).ready)throw new Error('Could not start the compiler. Reload and try again.')
+  if(!(await ask({pack:starter},30000)).ready)throw new Error('Could not start the compiler. Reload and try again.')
 }
 export function prepare() {
   return ready ??= load().catch(err=>{reset(err);throw err})
@@ -45,10 +52,20 @@ export async function compile(paper,signal,onStart){
   onStart()
   signal.addEventListener('abort',cancel,{once:true})
   try {
-    return await ask({source:paper.source,main:paper.main,assets:paper.assets},30000)
+    const job={source:paper.source,main:paper.main,assets:paper.assets,full:!!worker.full}
+    const start=performance.now()
+    const result=await ask(job,30000)
+    if(!result.needsExtra)return result
+    const remaining=Math.max(1,30000-(performance.now()-start))
+    const extra=await pack(1)
+    signal.throwIfAborted()
+    if(!(await ask({extra},10000)).ready)throw Error('The extra packages could not be loaded. Please retry.')
+    signal.throwIfAborted()
+    worker.full=true
+    return await ask({...job,full:true},remaining)
   }finally{
     signal.removeEventListener('abort',cancel)
-    if(worker)worker.busy=false
+    if(worker&&!signal.aborted)worker.busy=false
   }
 }
 export function explain(log=''){

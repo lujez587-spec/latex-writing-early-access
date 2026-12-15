@@ -1,113 +1,261 @@
 import {passwordProof} from './proof.js'
 
 const el=id=>document.getElementById(id)
-export const qa = new URLSearchParams(location.search).get('qa')==='1'
-const endpoint = '/api/account'+(qa?'?qa=1':'')
-async function call(body) {
-  const response=await fetch(endpoint,{
+export const qa=new URLSearchParams(location.search).get('qa')==='1'
+const endpoint='/api/account'+(qa?'?qa=1':'')
+let mail=false
+async function call(body){
+  const r=await fetch(endpoint,{
     method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},
     cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(20000),
     body:body?JSON.stringify({...body,test:qa}):undefined
   })
-  const data=await response.json()
-  if(!response.ok||!data.ok)throw new Error(data.error||'unavailable')
-  return data.user
+  const data=await r.json()
+  if(typeof data.mailAvailable==='boolean')mail=data.mailAvailable
+  if(!r.ok||!data.ok)throw new Error(data.error||'unavailable')
+  return data
+}
+export const session=async()=>(await call()).user
+export const signOut=()=>call({action:'logout'})
+const messages={
+  invalid_credentials:'Check the email and password, then try again.',
+  rate_limited:'Too many attempts. Try again in 10 minutes.',
+  invalid_code:'This code or key is invalid or has expired. Check it and try again.',
+  mail_unavailable:'Email is unavailable. Use a recovery key instead.',
+  sign_in_required:'Your session expired. Save a backup, then log in again.',
+  invalid_input:'Check your details and try again.',
+  cookies:'Allow site cookies, then log in to continue.',
+  registration_unavailable:'This email may already have an account. Log in or reset your password.'
+}
+const label=(id,value)=>{el(id).textContent=value}
+const toggle=(id,when)=>{el(id).hidden=!when}
+const focus=field=>field.focus({preventScroll:true})
+const problem=e=>messages[e.message]||'Couldn’t reach your account. Your paper is still here. Try again.'
+const cleanCode=value=>value.replace(/[\s-]/g,'')
+const validCode=value=>/^\d{8}$/.test(value)
+const phrase='Use 15 or more characters. A short phrase works well.'
+function reveal(input,shown){
+  input.type=shown?'text':'password'
+  el('reveal').setAttribute('aria-label',shown?'Hide password':'Show password')
 }
 
-export const session=()=>call()
-export const signOut=()=>call({action:'logout'})
-
 export function authDialog(){
-  const dialog=el('auth'),form=el('credentials'),email=el('address'),pass=el('pass'),submit=el('submit')
-  const error=el('accountError')
+  const dialog=el('auth'),form=el('credentials'),email=el('address'),pass=el('pass')
+  const token=el('token'),submit=el('submit'),error=el('accountError')
   let intent,go,resolve,busy=false,revision=0
   function reset(){
     error.textContent=''
-    email.removeAttribute('aria-invalid')
-    pass.removeAttribute('aria-invalid')
+    for(const field of [email,pass,token])field.removeAttribute('aria-invalid')
   }
   function report(msg,field){
     error.textContent=msg
-    if(field){
-      field.setAttribute('aria-invalid','true')
-      field.focus()
-    }
-  }
-  function showPassword(shown){
-    pass.type=shown?'text':'password'
-    el('reveal').setAttribute('aria-label',shown?'Hide password':'Show password')
+    if(field){field.setAttribute('aria-invalid','true');focus(field)}
   }
   function paint(mode){
     intent=mode
-    const login=mode==='login'
+    const login=mode==='login',create=mode==='register',ask=mode==='request',key=mode==='key',code=mode==='code'
     reset()
-    el('dialogTitle').textContent=login?'Welcome back':'Create your free account'
-    el('subtitle').textContent=login?(go?'Log in to open this paper.':'Open drafts saved in this browser.'):'Your paper is ready. Sign up to start editing.'
+    label('dialogTitle',login?'Welcome back':create?'Create your free account':ask?'Reset your password':'Set a new password')
+    label('subtitle',login?(go?'Log in to open this paper.':'Open drafts saved in this browser.'):
+      create?'Your paper is ready. Sign up to start editing.':
+      ask?'We’ll email a code if this address has an account.':
+      key?'Use the recovery key you saved for this account.':
+      'If this account exists, enter the latest email code here within 10 minutes.')
+    toggle('tokenField',key||code)
+    toggle('passwordGroup',!ask)
+    toggle('forgot',login)
+    toggle('passHint',!ask&&!login)
+    label('passHint',phrase)
+    label('passLabel',key||code?'New password':'Password')
+    label('tokenLabel',key?'Recovery key':'Email code')
+    token.type=key?'password':'text'
+    token.inputMode=key?'text':'numeric'
+    token.placeholder=key?'Paste your key':'8 digits'
+    token.autocomplete=key?'off':'one-time-code'
     pass.autocomplete=login?'current-password':'new-password'
     pass.placeholder=login?'Your password':'15+ characters'
     pass.minLength=login?1:15
-    el('passHint').hidden=login
-    submit.querySelector('span').textContent=busy?(login?'Logging in…':'Creating account…'):login?(go?'Log in & open editor':'Log in'):'Create account & open editor'
-    el('flip').previousElementSibling.textContent=login?'New to PaperHarbor?':'Already registered?'
-    el('flip').textContent=login?'Create account':'Log in'
-    for(const field of [submit,el('flip'),email,pass])field.disabled=busy
+    email.readOnly=code
+    toggle('resetMethod',ask||code||(key&&mail))
+    label('resetMethod',key?'Use an email code':'Use a recovery key')
+    toggle('resendReset',code)
+    submit.querySelector('span').textContent=busy?(login?'Logging in…':ask?'Requesting code…':create?'Creating account…':'Updating password…'):
+      login?(go?'Log in & open editor':'Log in'):create?'Create account & open editor':ask?'Email me a code':'Reset password & log in'
+    el('flip').previousElementSibling.textContent=login?'New to PaperHarbor?':create?'Already registered?':''
+    label('flip',login?'Create account':create?'Log in':'Back to login')
+    for(const field of form.elements)field.disabled=busy
+    el('flip').disabled=busy
   }
-  function close(){
+  function switchTo(mode){
+    pass.value='';token.value=''
+    reveal(pass,false)
+    paint(mode)
+    focus(!email.value||mode==='request'?email:mode==='key'||mode==='code'?token:pass)
+  }
+  function close(result=null){
     revision++
     dialog.close()
     form.reset()
-    resolve?.(null)
+    resolve?.(result)
     resolve=undefined
   }
-  el('closeAuth').onclick=close
+  el('closeAuth').onclick=()=>close()
   dialog.oncancel=e=>{e.preventDefault();close()}
   dialog.onclick=e=>{if(e.target===dialog)close()}
-  el('flip').onclick=()=>{paint(intent==='login'?'register':'login');(email.value?pass:email).focus()}
-  el('reveal').onclick=()=>showPassword(pass.type==='password')
+  el('flip').onclick=()=>switchTo(intent==='login'?'register':'login')
+  el('forgot').onclick=()=>switchTo(mail?'request':'key')
+  el('resetMethod').onclick=()=>switchTo(intent==='key'?'request':'key')
+  el('resendReset').onclick=()=>{switchTo('request');form.requestSubmit()}
+  el('reveal').onclick=()=>reveal(pass,pass.type==='password')
   form.oninput=reset
   form.onsubmit=async e=>{
     e.preventDefault()
     if(busy)return
-    const address=email.value.trim().toLowerCase()
+    const address=email.value.trim().toLowerCase(),mode=intent
+    const key=mode==='key',code=mode==='code',claim=key||code
+    const secret=cleanCode(token.value)
     if(!email.validity.valid||!/^\S+@[^@]+\.[^@]+$/.test(address))return report('Enter a complete email address.',email)
-    if(!pass.value)return report('Enter your password.',pass)
-    if(intent==='register'&&Array.from(pass.value).length<15)return report('Try a phrase with at least 15 characters.',pass)
+    if(key&&!/^[a-f0-9]{64}$/i.test(secret))return report('Paste the full recovery key.',token)
+    if(code&&!validCode(secret))return report('Enter the 8 digits from the email.',token)
+    if(mode!=='request'&&!pass.value)return report('Enter your password.',pass)
+    if((claim||mode==='register')&&Array.from(pass.value).length<15)return report('Try a phrase with at least 15 characters.',pass)
     const ticket=revision
     busy=true
-    paint(intent)
+    paint(mode)
+    let resetDone=false
     try{
+      if(mode==='request'){
+        await call({action:'requestReset',email:address})
+        if(ticket===revision){busy=false;switchTo('code')}
+        return
+      }
       const proof=await passwordProof(address,pass.value)
       if(ticket!==revision)return
-      const account=await call({action:intent,email:address,proof})
+      if(claim){
+        await call({action:'resetPassword',email:address,proof,...(key?{recoveryKey:secret}:{code:secret})})
+        resetDone=true
+        if(ticket!==revision)return
+      }
+      const {user}=await call({action:claim?'login':mode,email:address,proof})
       if(ticket!==revision)return
-      if(!account?.id||(await session())?.id!==account.id)throw new Error('cookies')
-      if(ticket!==revision)return
-      form.reset()
-      dialog.close()
-      resolve(account)
-      resolve=undefined
+      if(!user?.id||(await session())?.id!==user.id)throw new Error('cookies')
+      if(ticket===revision)close(user)
     }catch(err){
       if(ticket!==revision)return
       busy=false
-      paint(intent)
-      const why=err.message
-      if(why==='registration_unavailable'||why==='cookies'){
-        paint('login')
-        report(why==='cookies'?'Allow site cookies, then log in to continue.':'This email may already have an account. Log in to continue.',pass)
-      }else if(why==='invalid_credentials')report('Check your email and password and try again.',pass)
-      else if(why==='invalid_input')report('Check the email address and try again.',email)
-      else if(why==='rate_limited')report('Too many attempts. Try again in 10 minutes. Your paper is still here.')
-      else report('Couldn’t reach your account. Your paper is still here. Try again.')
+      if(resetDone||['registration_unavailable','cookies'].includes(err.message))switchTo('login')
+      else paint(mode)
+      report(resetDone?'Password changed. Log in with your new password.':problem(err),
+        err.message==='invalid_code'?token:intent==='request'?email:pass)
     }
   }
   return (mode,continueToPaper)=>new Promise(done=>{
-    go=continueToPaper
-    busy=false
-    revision++
-    resolve=done
-    showPassword(false)
+    go=continueToPaper;busy=false;revision++;resolve=done
+    reveal(pass,false)
     paint(mode)
     dialog.showModal()
-    email.focus({preventScroll:true})
+    focus(email)
   })
+}
+
+// Account tools open only on explicit request. Editing stays mounted underneath.
+export function accountTools(getUser,identify,closeMenu){
+  const dialog=el('security'),form=el('securityForm'),input=el('securityValue')
+  const submit=el('securitySubmit'),other=el('securityOther')
+  let mode,serial=0,busy=false
+  const message=(value='')=>label('securityMessage',value)
+  function paint(next){
+    mode=next
+    const user=getUser(),verify=next==='verify',result=next==='result',remove=next==='remove',done=next==='done'
+    message()
+    input.value=''
+    input.type=verify?'text':'password'
+    input.inputMode=verify?'numeric':'text'
+    input.autocomplete=verify?'one-time-code':'current-password'
+    input.placeholder=verify?'8 digits':'Current password'
+    label('securityTitle',verify?'Verify your email':result?'Save your key':done?'Email verified':remove?'Disable your key?':'Recovery key')
+    label('securityIntro',verify?'Enter the code sent to '+user.email+' in this browser. It expires in 10 minutes.':
+      done?user.email+' is verified. You can return to your paper.':
+      result?'Save this single-use key in your password manager. You won’t see it again.':
+      remove?'You won’t be able to use the old key to reset your password.':
+      user.hasRecoveryKey?'A key is active. Creating a new key will disable the previous one.':
+      'Save a single-use key to reset your password without email. It only restores access to your account.')
+    toggle('recoveryOutput',result)
+    toggle('securityField',!result&&!done)
+    input.disabled=result||done
+    label('securityLabel',verify?'Email code':'Current password')
+    submit.textContent=verify?'Verify email':result?'Done':done?'Back to my paper':remove?'Disable recovery key':user.hasRecoveryKey?'Replace recovery key':'Create recovery key'
+    toggle('securityOther',verify||remove||(!result&&!done&&user.hasRecoveryKey))
+    other.textContent=verify?'Send a new code':remove?'Keep my key':'Disable recovery key'
+    label('copyKey','Copy key')
+  }
+  async function execute(task){
+    if(busy)return
+    const ticket=serial
+    const before=submit.textContent
+    busy=true;submit.disabled=other.disabled=true
+    submit.textContent='Please wait…'
+    message()
+    try{
+      const r=await task()
+      if(ticket===serial)return r
+    }catch(e){
+      if(ticket===serial)message(e.message==='invalid_credentials'?'Check your current password and try again.':problem(e))
+    }finally{
+      if(ticket===serial){
+        busy=false;submit.disabled=other.disabled=false;submit.textContent=before
+      }
+    }
+  }
+  async function send(){
+    const r=await execute(()=>call({action:'requestVerification'}))
+    if(r){message('Code requested. Check your inbox or spam folder.');focus(input)}
+  }
+  function open(next){
+    closeMenu(false)
+    serial++; busy=false
+    submit.disabled=other.disabled=false
+    paint(next)
+    dialog.showModal()
+    if(next==='verify')void send()
+    focus(input)
+  }
+  dialog.querySelector('.close').onclick=()=>dialog.close()
+  dialog.onclose=()=>{serial++;input.value='';label('keyValue','');message()}
+  other.onclick=()=>{if(mode==='verify')return send();paint(mode==='remove'?'key':'remove');focus(input)}
+  el('copyKey').onclick=async()=>{
+    try{await navigator.clipboard.writeText(el('keyValue').textContent);label('copyKey','Copied')}
+    catch{message('Select the key and copy it to your password manager.')}
+  }
+  form.onsubmit=async e=>{
+    e.preventDefault()
+    if(busy)return
+    if(mode==='done'||mode==='result'){dialog.close();return}
+    const user=getUser(),value=input.value
+    if(mode==='verify'?!validCode(cleanCode(value)):!value){
+      message(mode==='verify'?'Enter the 8 digits from the email.':'Enter your current password.');focus(input);return
+    }
+    const next=mode
+    const answer=await execute(async()=>{
+      if(next==='verify')return call({action:'verifyEmail',code:cleanCode(value)})
+      const proof=await passwordProof(user.email,value)
+      if(!dialog.open||getUser()?.id!==user.id)throw Error('sign_in_required')
+      return call({action:next==='remove'?'revokeRecoveryKey':'generateRecoveryKey',proof})
+    })
+    if(!answer)return
+    identify(answer.user)
+    if(next==='verify')paint('done')
+    else if(next==='remove'){paint('key');message('Recovery key disabled.')}
+    else {paint('result');label('keyValue',answer.recoveryKey)}
+  }
+  el('keySettings').onclick=()=>open('key')
+  el('emailSettings').onclick=()=>open('verify')
+  el('protect').onclick=()=>open(mail?'verify':'key')
+  return user=>{
+    toggle('emailSettings',!!user&&(mail||user.emailVerified))
+    el('emailSettings').disabled=!!user?.emailVerified
+    el('emailSettings').firstChild.nodeValue=user?.emailVerified?'Email verified':'Verify email'
+    el('protect').textContent=mail?'Verify email':'Save recovery key'
+    toggle('protect',!!user&&!user.emailVerified&&(mail||!user.hasRecoveryKey))
+  }
 }

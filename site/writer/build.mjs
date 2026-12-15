@@ -2,6 +2,7 @@ import {build} from 'esbuild'
 import {mkdir, readFile, writeFile, cp, readdir} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
+import {unzipSync,zipSync} from 'fflate'
 
 export async function buildWriter(){
   const root = fileURLToPath(new URL('../',import.meta.url))
@@ -17,10 +18,31 @@ export async function buildWriter(){
   }
   const zip=await readFile(root+'writer/vendor/texlive.zip')
   if(createHash('sha256').update(zip).digest('hex')!=='77728fd3cf33bc878b694ff1f770e73e0d0237b5c67043701d48abb32a04022b')throw Error('Unexpected TeX archive')
+  // Keep the complete catalog offline in the worker. The browser requests only
+  // two fixed asset names, never a path, a package name or text from the paper.
+  const core=new Set((await readFile(root+'writer/vendor/starter-files.txt','utf8')).trim().split(/\r?\n/))
+  const pieces=[{},{}]
+  for(const [path,bytes] of Object.entries(unzipSync(zip))){
+    pieces[core.has(path)?0:1][path]=bytes
+  }
+  if(Object.keys(pieces[0]).length!==core.size)throw Error('Unknown starter file')
+  const archives=await Promise.all(pieces.map(async files=>{
+    const bytes=zipSync(files,{level:6,mtime:new Date(2001,0,1)})
+    const hash=createHash('sha256').update(bytes).digest('hex')
+    const name='tex-'+hash.slice(0,12)+'.zip'
+    await writeFile(target+name,bytes)
+    return {url:'/write/'+name,hash}
+  }))
+  const seeds={}
+  for(const name of ['blank','article','tides','depth','waves']){
+    const src=['blank','article'].includes(name)?'writer/papers/':'src/assets/'
+    seeds[name]=await readFile(root+src+name+'.tex','utf8')
+  }
   const prefix='https://github.com/lujez587-spec/latex-writing-early-access'
   const shared={absWorkingDir:root,bundle:true,format:'esm',target:['chrome120','safari17.4','firefox128'],minify:true,legalComments:'eof',metafile:true}
   const results=await Promise.all([
-    build({...shared,entryPoints:['writer/app.js'],outfile:target+'app.js'}),
+    build({...shared,entryPoints:['writer/app.js'],outdir:target,splitting:true,chunkNames:'chunks/[name]-[hash]',
+      define:{__TEX_ARCHIVES__:JSON.stringify(archives),__STARTERS__:JSON.stringify(seeds),__PUBLIC_ORIGIN__:JSON.stringify(process.env.SITE_URL||'')}}),
     build({...shared,entryPoints:['writer/engine.js'],outfile:target+'engine.js'}),
   ])
   const packages = new Set(['lucide'])
@@ -40,10 +62,11 @@ export async function buildWriter(){
   }
   await Promise.all([
     writeFile(target+'index.html',html.replace(/<i data-icon="([a-z0-9-]+)"><\/i>/g,(_,key)=>icons.get(key))),
-    writeFile(target+'tex-77728fd3.zip',zip),writeFile(target+'credits.txt',credits.join('\n')),
+    writeFile(target+'credits.txt',credits.join('\n')),
     cp(root+'node_modules/pdfjs-dist/build/pdf.worker.min.mjs',target+'pdf.worker.min.mjs'),
     cp(root+'writer/papers/',target+'papers/',{recursive:true}),
-    cp(root+'writer/writer.css',target+'writer.css'),
-    cp(root+'writer/headers.txt',root+'dist/_headers')
+    writeFile(target+'writer.css',await readFile(root+'writer/writer.css','utf8')+'\n'+await readFile(root+'writer/workspace.css','utf8')),
+    writeFile(root+'dist/_headers',(await readFile(root+'writer/headers.txt','utf8'))
+      .replace('%%ARCHIVES%%',archives.map(a=>a.url+'\n  Cache-Control: public, max-age=31536000, immutable').join('\n')))
   ])
 }

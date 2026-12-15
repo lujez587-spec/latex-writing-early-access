@@ -1,6 +1,6 @@
 # PaperHarbor 网站与浏览器编辑器
 
-静态英文首页和[对比文章](https://latex-writing-early-access.pages.dev/overleaf-alternatives/)由 Node.js 编译，共用 FAQ 数据源生成可见问题和 JSON-LD。字体本地提供，许可文件随附。Cloudflare Pages Functions 处理编辑器账号、候补报名和事件。
+静态英文首页和[对比文章](https://paperharbor.org/overleaf-alternatives/)由 Node.js 编译，共用 FAQ 数据源生成可见问题和 JSON-LD。字体本地提供，许可文件随附。Cloudflare Pages Functions 处理编辑器账号、候补报名和事件。
 
 ## 看页面
 
@@ -17,7 +17,7 @@ python3 -m http.server 8315 --bind 127.0.0.1 --directory dist
 
 ## 完整试写
 
-按[账号说明](ACCOUNT.md)核对绑定。安装依赖后，在本地 .env 配置 SITE_URL、CF_WAITLIST=1、CF_EVENTS=1、METRICS_DB_ID 和 WAITLIST_DB_ID。两个本地 ID 可以是不同的随机 UUID。使用两个不同的数据库绑定。本地测试不需要把账号写到线上。
+按[账号说明](ACCOUNT.md)核对绑定。线上使用 https://paperharbor.org 和 Postmark 事务邮件。仅在生产环境的 Pages Secrets 中保存发信凭据。安装依赖后，在本地 .env 配置 SITE_URL、CF_WAITLIST=1、CF_EVENTS=1、METRICS_DB_ID 和 WAITLIST_DB_ID。两个本地 ID 可以是不同的随机 UUID。使用两个不同的数据库绑定。本地测试不需要把账号写到线上。
 
 ```sh
 npm run pages

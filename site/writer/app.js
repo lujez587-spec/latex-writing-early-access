@@ -1,6 +1,10 @@
-import {sourceView} from './source.js'
-import {createPreview} from './pdf.js'
-import {authDialog,session,signOut,qa} from './account.js'
+import {authDialog,session,signOut,qa,accountTools} from './account.js'
+import {editorLayout,setPane} from './workspace.js'
+import {safety} from './safety.js'
+import {starter,starterView,starterPDF,previewSource} from './starter.js'
+let sourceView,createPreview,sourceModule,pdfModule
+const editor=()=>sourceModule??=import('./source.js').then(m=>sourceView=m.sourceView).catch(e=>{sourceModule=undefined;throw e})
+const pdfTools=()=>pdfModule??=import('./pdf.js').then(m=>createPreview=m.createPreview).catch(e=>{pdfModule=undefined;throw e})
 import {prepare,compile,explain} from './compiler.js'
 import {importPaper,sourceDownload} from './files.js'
 import {listPapers,readPaper,writePaper} from './store.js'
@@ -13,6 +17,14 @@ const label=(id,value)=>{el(id).querySelector('span').textContent=value}
 const press=(buttons,active)=>buttons.forEach(b=>b.setAttribute('aria-pressed',String(active(b))))
 function notice(value=''){text('notice',value);show('notice',!!value)}
 const auth=authDialog()
+const updateSecurity=accountTools(()=>account,identity,menu)
+const copies=safety({owner:()=>account?.id,current:()=>paper,download,saved:safeToLeave,
+  restore:restoreAsCopy,library:openLibrary,refresh:refreshLibrary,menu})
+const oldAddress=location.hostname==='latex-writing-early-access.pages.dev'&&__PUBLIC_ORIGIN__==='https://paperharbor.org'
+if(oldAddress){
+  el('moved').hidden=false
+  el('moved').querySelector('a').href=__PUBLIC_ORIGIN__+'/write/'+(qa?'?qa=1':'')
+}
 const params=new URLSearchParams(location.search)
 const starters=['article','waves','depth','tides','blank']
 const initial=starters.includes(params.get('template'))?params.get('template'):'article'
@@ -23,12 +35,12 @@ let storeOp=Promise.resolve(), dirty=false, saveNo=0, blocked=false, previousErr
 const here='/write/'+(qa?'?qa=1':'')
 const draftUrl=id=>here+'#paper/'+id
 const paperId=()=>location.hash.match(/^#paper\/([0-9a-f-]{36})$/)?.[1]
-const narrow=()=>matchMedia('(max-width:766px)').matches
 const nameOf=p=>p.source.match(/^[ \t]*\\title\s*\{([^{}\n]{1,160})\}/m)?.[1]?.trim()||p.name||'Untitled paper'
-const titleOf=p=>nameOf(p).slice(0,100)
+const titleOf=p=>(p.recovered?'Copy · ':'')+nameOf(p).slice(0,100)
 const loggedIn=()=>!!account?.id
 function identity(user){
   account=user
+  updateSecurity(user)
   const signed=loggedIn()
   show('login',!signed)
   document.querySelector('.user-area').hidden=!signed
@@ -36,6 +48,7 @@ function identity(user){
   show('memberHint',!signed)
   text('user',user?.email[0].toUpperCase()||'')
   show('recent',signed&&!editing)
+  if(editing)show('resume',false)
 }
 function menu(open){
   show('accountMenu',open)
@@ -53,23 +66,20 @@ el('login').onclick=async()=>{
   if(!user)return
   identity(user)
   const rows=await refreshLibrary()
-  if(rows?.length)await openLibrary()
+  if(rows)await openLibrary()
 }
 el('logout').onclick=async()=>{
   if(!await safeToLeave()){menu(false);return}
   el('logout').disabled=true
   try{
+    await copies.settle()
     await signOut()
+    copies.stop()
     channel?.postMessage("signed-out")
     location.replace(here)
   }catch{text('logoutMessage','Couldn’t log out. Try again.');el('logout').disabled=false}
 }
 
-function setPane(which){
-  el('panes').dataset.view=which
-  press(all('[data-pane]'),b=>b.dataset.pane===which)
-}
-all('[data-pane]').forEach(b=>b.onclick=()=>setPane(b.dataset.pane))
 function job(msg='',busy=false){
   text('job',msg)
   el('job').classList.toggle('busy',busy)
@@ -109,7 +119,9 @@ function problem(message,line=0){
 el('jump').onclick=()=>{setPane('source');cm?.jump(previousError?.line)}
 const resetPreview=()=>{
   viewer?.destroy()
-  viewer=createPreview(el('paperView'),info)
+  viewer=undefined
+  el('paperView').replaceChildren()
+  el('paperView').scrollTop=0
   lastPDF=currentPDF=null
   el('downloadPDF').disabled=true
   show('pages',false);show('magnify',false)
@@ -122,8 +134,14 @@ async function present(pdf,id){
   currentPDF=lastPDF=pdf
   el('downloadPDF').disabled=false
   try{
+    if(!viewer){
+      await pdfTools()
+      if(id!==serial)return
+      viewer=createPreview(el('paperView'),info)
+    }
     await viewer.show(pdf)
     if(id===serial){
+      el('paperView').querySelector('.seedSheet')?.remove()
       show('placeholder',false)
       job(editing?'PDF up to date':'Preview ready')
     }
@@ -141,7 +159,8 @@ function stop(){
 }
 function preheat(){
   clearTimeout(warmTimer)
-  warmTimer=setTimeout(()=>prepare().catch(()=>{}),450)
+  if(navigator.connection?.saveData)return
+  warmTimer=setTimeout(()=>prepare().catch(()=>{}),editing?700:1450)
 }
 async function run(){
   if(!paper)return
@@ -197,16 +216,19 @@ function persist(){
     draft.id=result.id
     draft.version=result.version
     if(draft!==paper||no!==saveNo)return
-    if(blocked)notice()
+    if(blocked){notice();show('retrySave',false)}
     dirty=blocked=false
     storeLabel('Saved locally')
-  }).catch(()=>{
+    copies.schedule()
+  }).catch(err=>{
     if(draft!==paper||no!==saveNo)return
     blocked=true
     storeLabel('Not saved',true)
-    notice('Local storage is unavailable. Download your source before leaving this page.')
+    notice(err.message?.startsWith('Close older')?err.message:'Local storage is unavailable. Download your source before leaving this page.')
+    show('retrySave')
   })
 }
+el('retrySave').onclick=()=>persist()
 async function safeToLeave(){
   await storeOp
   if(!dirty)return true
@@ -226,7 +248,7 @@ function changed(source){
 }
 function showSource(){
   cm?.destroy()
-  cm=sourceView(paper.source,editing?'edit':'preview',changed,action=>{
+  cm=!editing&&paper.source.length<70000?previewSource(paper.source):sourceView(paper.source,editing?'edit':'preview',changed,action=>{
     if(action==='build')buildAction()
     else persist()
   })
@@ -238,22 +260,26 @@ function showSource(){
 function viewMode(edit){
   editing=edit
   document.documentElement.classList.toggle('editing',edit)
-  for(const id of ['paperName','back','divider','saved','downloadSource','downloadPDF','build','editTools']) show(id,edit)
+  for(const id of ['safety','paperName','back','divider','saved','downloadSource','downloadPDF','build','editTools']) show(id,edit)
   show('recent',loggedIn()&&!edit)
-  el('local').querySelector('span').textContent=edit?'Download your source for a backup':'Files stay in this browser'
+  show('local',!edit)
   show('readonly',!edit)
   show('resume',false)
   show('drop',false);show('panes');show('exampleLabel',false)
   show('choose',!edit)
-  setPane(edit?'source':'pdf')
+  editorLayout(edit)
   if(!edit) document.title='Start writing | PaperHarbor LaTeX editor'
   window.scrollTo(0,0)
 }
-async function loadStarter(key){
-  const path=['blank','article'].includes(key)?'/write/papers/':'/assets/'
-  const [source,pdf]=await Promise.all([fetch(path+key+'.tex'),fetch(path+key+'.pdf')])
-  if(!source.ok||!pdf.ok)throw Error()
-  return {source:await source.text(),main:'main.tex',name:key==='blank'?'Untitled paper':key,assets:new Map(),pdf:new Uint8Array(await pdf.arrayBuffer())}
+function example(key,id){
+  const img=starterView(key,el('paperView'))
+  img.decode().then(()=>{
+    if(id===serial){show('placeholder',false);job('Preview ready')}
+  }).catch(async()=>{
+    if(id!==serial)return
+    try{await present(await starterPDF(key),id)}
+    catch{if(id===serial)text('placeholder','Preview unavailable. Open the editor to compile.')}
+  })
 }
 async function choose(kind){
   if(editing)return
@@ -276,29 +302,26 @@ async function choose(kind){
     show('exampleLabel')
     setPane('pdf')
     try{
-      const {pdf,...starter}=await loadStarter('article')
-      if(id!==serial)return
-      cm=sourceView(starter.source,'preview')
+      cm=previewSource(starter('article').source)
       text('mainName','main.tex')
-      await present(pdf,id)
+      example('article',id)
     }catch{if(id===serial)show('panes',false)}
     return
   }
   try{
     if(isFile){
+      if(imported.source.length>=70000)await editor()
+      if(id!==serial)return
       paper=imported
       label('replace',paper.main)
     }else{
-      const {pdf,...starter}=await loadStarter(kind==='blank'?'blank':template)
-      if(id!==serial)return
-      paper=starter
-      currentPDF=pdf
+      paper=starter(kind==='blank'?'blank':template)
     }
     setPane('pdf')
     showSource()
     el('open').disabled=false
     if(isFile)await run()
-    else await present(currentPDF,id)
+    else example(kind==='blank'?'blank':template,id)
   }catch{
     if(id===serial){
       notice('Couldn’t load the paper. Choose it again or check your connection.')
@@ -351,15 +374,15 @@ async function refreshLibrary(){
   try{
     const rows=await listPapers(account.id)
     show('resume',!!rows.length&&!editing)
-    if(!editing)show('recent',!!rows.length)
+    if(!editing)show('recent',true)
     if(rows.length){
       text('latest',titleOf(rows[0]))
       el('latest').onclick=()=>reopen(rows[0].id)
     }
     return rows
-  }catch{notice('Local storage is unavailable. Keep a downloaded copy of your source.');return []}
+  }catch(e){notice(e.message?.startsWith('Close older')?e.message:'Local storage is unavailable. Keep a downloaded copy of your source.');return []}
 }
-function enter(draft,{reuse=false,fresh=false}={}){
+function enter(draft,{reuse=false,fresh=false,prepared}={}){
   const interrupted=!!active
   stop();paper=draft
   viewMode(true)
@@ -369,7 +392,16 @@ function enter(draft,{reuse=false,fresh=false}={}){
   if(previousError?.line)cm.mark(previousError.line)
   if(fresh)persist()
   else storeLabel('Saved locally')
-  if(!currentPDF&&(!previousError||interrupted))run()
+  if(prepared){
+    const id=serial
+    job('Opening PDF…',true)
+    prepared.then(pdf=>{
+      if(id!==serial)return
+      if(pdf)present(pdf,id)
+      else run()
+    })
+    preheat()
+  }else if(!currentPDF&&(!previousError||interrupted))run()
   else {
     if(currentPDF)job('PDF up to date')
     preheat()
@@ -382,17 +414,23 @@ el('open').onclick=async()=>{
   el('open').disabled=true
   const chosen=paper
   try{
-    preheat()
+    const bundle=editor().then(()=>true,()=>false)
+    const prepared=selection==='import'?null:starterPDF(selection==='blank'?'blank':template).catch(()=>null)
+    pdfTools().catch(()=>{})
+    await initialSession
+    if(chosen!==paper||editing)return
     if(!loggedIn()){
       const user=await auth('register',true)
       if(!user)return
       identity(user)
     }
-    if(chosen!==paper)return
+    if(!await bundle)throw Error('Could not load editor')
+    if(chosen!==paper||editing)return
     const draft={...paper,owner:account.id,id:crypto.randomUUID(),version:0}
     history.pushState({writer:true},'',draftUrl(draft.id))
-    enter(draft,{reuse:true,fresh:true})
-  }finally{el('open').disabled=!paper}
+    enter(draft,{reuse:true,fresh:true,prepared})
+  }catch{notice('Couldn’t start the editor. Your selection is still here. Try again.')}
+  finally{el('open').disabled=!paper}
 }
 
 async function reopen(id,fromHistory=false){
@@ -403,7 +441,7 @@ async function reopen(id,fromHistory=false){
     identity(user)
   }
   try{
-    const draft=await readPaper(account.id,id)
+    const [draft]=await Promise.all([readPaper(account.id,id),editor()])
     if(!draft){
       await returnToStart()
       notice('This draft isn’t in this browser for this account. Open it on the original device or import a copy.')
@@ -414,6 +452,17 @@ async function reopen(id,fromHistory=false){
     notice()
     enter(draft)
   }catch{notice('Couldn’t reopen this draft. Check storage permissions and try again.')}
+}
+async function restoreAsCopy(original,row){
+  if(!await safeToLeave()||paper!==original)return false
+  const copy={...original,source:row.source,id:crypto.randomUUID(),version:0,recovered:true}
+  const result=await writePaper(copy)
+  if(original!==paper)return false
+  copy.version=result.version
+  history.pushState({writer:true},'',draftUrl(copy.id))
+  enter(copy)
+  copies.schedule()
+  return true
 }
 async function returnToStart(){
   if(!await safeToLeave()){
@@ -450,7 +499,7 @@ library.onclick=e=>{if(e.target===library)library.close()}
 window.addEventListener('popstate',()=>{
   const id=paperId()
   if(el('auth').open)el('closeAuth').click()
-  library.close()
+  for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()
   if(id)reopen(id,true)
   else if(editing)returnToStart()
 })
@@ -472,7 +521,7 @@ el('downloadSource').onclick=()=>{
     const {blob,filename}=sourceDownload({...paper,name:titleOf(paper)})
     download(blob,filename)
     flash('downloadSource','Saving…',paper.assets.size?'ZIP':'.tex')
-    if(blocked) dirty=false
+    if(blocked) notice('Check your downloaded file before leaving. Local saving is still paused.')
   }catch{notice('Couldn’t export the project. Copy your LaTeX source before leaving.')}
 }
 el('downloadPDF').onclick=()=>{
@@ -488,12 +537,14 @@ channel?.addEventListener('message',async e=>{
 window.addEventListener('pageshow',async e=>{
   if(e.persisted&&loggedIn()&&(await session().catch(()=>null))?.id!==account.id&&await safeToLeave())location.replace(here)
 })
+const initialSession=session().catch(()=>null)
 async function init(){
   const id=paperId()
   viewMode(false)
   // Avoid blocking the preview on an account lookup.
+  if(id)editor().catch(()=>{})
   const loading=id?Promise.resolve():choose(selection)
-  const user=await session().catch(()=>null)
+  const user=await initialSession
   identity(user)
   await loading
   if(id)await reopen(id,true)

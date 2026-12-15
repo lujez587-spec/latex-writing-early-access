@@ -1,19 +1,19 @@
 # 交付状态与复验记录
 
-2026 年 12 月 15 日，上海时间。PaperHarbor 处于阶段 0。[浏览器写作页](https://latex-writing-early-access.pages.dev/write/)支持个人写作和本机编译。团队托管、协作仍在候补阶段。没有租用生产服务器。
+2026 年 12 月 15 日，上海时间。PaperHarbor 处于阶段 0。[浏览器写作页](https://paperharbor.org/write/)支持个人写作和本机编译。团队托管、协作仍在候补阶段。没有租用生产服务器。
 
-[首页](https://latex-writing-early-access.pages.dev/) · [2026 指南](https://latex-writing-early-access.pages.dev/overleaf-alternatives/) · [审查详情](review.zh-CN.md) · [决策门](validation-plan.zh-CN.md)
+[首页](https://paperharbor.org/) · [2026 指南](https://paperharbor.org/overleaf-alternatives/) · [审查详情](review.zh-CN.md) · [决策门](validation-plan.zh-CN.md)
 
 ## 已公开的功能
 
-- Cloudflare Pages 免费子域名。首页、指南和写作页均可访问。首页标题、H1 和描述覆盖主词。FAQPage 从可见的 7 项问答生成。加入编辑器后，在本地构建对三个页面各检查 15 个视口宽度，320 至 1920 像素都没有整页横向溢出。
+- Cloudflare Pages 托管，使用自定义域名。首页、指南和写作页均可访问。首页标题、H1 和描述覆盖主词。FAQPage 从可见的 7 项问答生成。加入编辑器后，在本地构建对三个页面各检查 15 个视口宽度，320 至 1920 像素都没有整页横向溢出。
 - 首页三组示例展示实际 PDF 的首页，标注只读，并可进入选稿页。个人编辑器使用独立账号和浏览器内的编译器。详见[工作流和边界](browser-writer.zh-CN.md)。
 - 现用 Cloudflare Pages Functions 与独立 D1 名单库。Formspree 浏览器仍处于登录页，未读取表单、未向 Formspree 提交资料。网站每次只向一个接收端提交。当前没有自动发送欢迎邮件的功能。
 - 使用虚构邮箱在预览与正式环境验收。重复提交、大小写归一和私有部署咨询分流通过。17 时 54 分，D1 只有 5 个测试账号、1 个测试候补和 1 个测试咨询。真实注册和生产候补都是 0，不能推算转化率。当前未达到门 A。
 - Cloudflare Web Analytics 已启用，公网测试观察到浏览器上报请求。自定义事件另由 D1 计数。定价点击、成功提交和文章阅读已通过测试流量写入远端测试组。三个测试支付入口分别在本地点击验证，得到 3 次测试点击。正式站尚无 Stripe 链接，没有真实付款或线上支付点击回执。未开启 Umami。
-- Google Search Console 已完成 URL 前缀的 HTML 标记验证，收到 [sitemap.xml](https://latex-writing-early-access.pages.dev/sitemap.xml) 的成功提交回执。复查时 Google 仍报告无法抓取，发现网页数为 0。公开 XML 返回 200、包含首页与文章两个地址，robots.txt 引用正确。手动请求首页编入索引时遇到当日配额限制。收录尚未确认。[Google 站点地图报告说明](https://support.google.com/webmasters/answer/7451001?hl=zh-Hans)
+- 原 Pages 子域名在 Google Search Console 已完成 URL 前缀的 HTML 标记验证，收到 [sitemap.xml](https://latex-writing-early-access.pages.dev/sitemap.xml) 的成功提交回执。复查时 Google 仍报告无法抓取，发现网页数为 0。公开 XML 返回 200、包含首页与文章两个地址，robots.txt 引用正确。手动请求首页编入索引时遇到当日配额限制。收录尚未确认。[Google 站点地图报告说明](https://support.google.com/webmasters/answer/7451001?hl=zh-Hans)
 
-## 写作与恢复
+## 旧域名首次发布时的写作与恢复测试
 
 在公开站点使用测试分组，桌面 Chrome 视口 1440 × 900，触屏模拟 390 × 844。两个入口都从首页开始，浏览器实际点击、填表、编辑和下载。账号与候补隔离，没有给测试地址发信。站点通过 21 项自动化测试。
 
@@ -27,7 +27,7 @@
 
 编辑器只向同源账号接口提交账号请求。上面测试的请求中没有论文源码。Cloudflare 自动注入的流量统计脚本被编辑器的内容安全策略阻止，浏览器控制台会有相关提示。主页和指南仍有流量统计。其他浏览器、无痕模式、清理站点数据或跨设备不会带回本机草稿。没有测试或承诺云端恢复。
 
-## 写作功能上线后的首页性能
+## 旧域名上线后的首页性能
 
 正式站版本 f0559da，移动端 Lighthouse 12.8.2，默认移动网络和处理器模拟。下表依次列出发布后的五次独立测量。测试对象是公开首页，首次编译下载的 TeX 资源在进入写作页后才会使用。
 

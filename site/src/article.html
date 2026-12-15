@@ -10,10 +10,9 @@
   <meta property="og:type" content="article">
   {{PAGE_URL}}
   <meta name="theme-color" content="#ffffff">
-  <link rel="preload" as="image" href="../assets/coast.svg" fetchpriority="high">
+  <link rel="preload" as="image" href="../assets/coast.svg">
   <link rel="icon" href="../assets/mark.svg" type="image/svg+xml">
-  <link rel="preload" href="../assets/newsreader.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="../assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   {{SITE_STYLE}}
   <script defer src="../assets/site.js"></script>
   {{UMAMI_SCRIPT}}
@@ -32,16 +31,16 @@
     </header>
     <div class="wrap article-grid">
       <aside class="contents">
-        <nav aria-label="On this page">
-          <button class="toc-toggle" type="button" aria-controls="sections" aria-expanded="false">On this page</button><strong>On this page</strong><div id="sections">
-          <a href="#shortlist">Shortlist</a>
-          <a href="#ayakaleaf">Ayakaleaf Pro</a>
-          <a href="#overleaf-ce">Overleaf Community Edition</a>
-          <a href="#aldine">Aldine</a>
-          <a href="#git-bridges">Three Git bridges</a>
-          <a href="#hosted">Hosted options</a>
-          <a href="#evaluation">Migration checklist</a></div>
+        <nav class="contents-sidebar" aria-label="On this page">
+          <strong>On this page</strong>
+          {{ARTICLE_SECTIONS}}
         </nav>
+        <details class="contents-disclosure">
+          <summary>On this page</summary>
+          <nav aria-label="On this page">
+            {{ARTICLE_SECTIONS}}
+          </nav>
+        </details>
       </aside>
       <article class="article-body" data-article>
         <section id="shortlist">

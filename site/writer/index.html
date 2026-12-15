@@ -8,8 +8,9 @@
   <title>Start writing | PaperHarbor LaTeX editor</title>
   <meta name="description" content="Write and compile LaTeX in your browser with a free PaperHarbor account. Start with a blank paper, try a template or import your own file.">
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
-  <link rel="preload" href="/assets/newsreader.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/newsreader-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/write/papers/article-page.png" as="image">
   <link rel="stylesheet" href="/write/writer.css">
   <script type="module" src="/write/app.js"></script>
 </head>
@@ -19,6 +20,11 @@
     <button id="back" hidden><i data-icon="chevron-left"></i> My papers</button>
     <span class="divider" hidden id="divider"></span><strong id="paperName" hidden></strong>
     <div class="spacer"></div>
+    <div id="layout" hidden role="group" aria-label="Writing layout">
+      <button data-layout="source" title="Expand source"><i data-icon="code-xml"></i>Source</button>
+      <button data-layout="split" title="Side by side"><i data-icon="columns-2"></i>Split</button>
+      <button data-layout="pdf" title="Expand PDF"><i data-icon="file-text"></i>PDF</button>
+    </div>
     <span id="saved" role="status" hidden></span>
     <button id="recent" class="plain" hidden><i data-icon="folder-open"></i> My papers</button>
     <button id="login" class="plain" hidden>Log in <i data-icon="log-in"></i></button>
@@ -26,6 +32,9 @@
       <button aria-label="Account" title="Account" aria-expanded="false" id="user"></button>
       <div id="accountMenu" hidden>
         <span id="accountEmail"></span>
+        <button id="emailSettings" hidden>Verify email<i data-icon="mail"></i></button>
+        <button id="keySettings">Recovery key<i data-icon="key-round"></i></button>
+        <button id="accountBackups">Backups<i data-icon="archive"></i></button>
         <a href="/write/credits.txt" target="_blank" rel="noopener">Open source <i data-icon="arrow-up-right"></i></a>
         <button id="logout">Log out <i data-icon="log-out"></i></button>
         <span role="alert" id="logoutMessage"></span>
@@ -33,6 +42,7 @@
     </div>
   </header>
   <main>
+    <div id="moved" hidden>Keep your earlier drafts. Log in and choose <b>My papers → Backups</b>. Restore the file at <a href="https://paperharbor.org/write/">paperharbor.org</a>.</div>
     <section class="intro" aria-labelledby="startTitle">
       <h1 id="startTitle">Start a paper</h1>
       <p class="onDevice">Drafts stay in this browser.<span id="memberHint"> Sign up free to edit.</span></p>
@@ -85,6 +95,7 @@
             </div>
             <div id="code"></div>
           </section>
+          <div id="splitter" tabindex="0" role="separator" aria-orientation="vertical" aria-valuemin="35" aria-valuemax="65" aria-valuenow="50" aria-label="Resize source and PDF" title="Drag to resize. Double-click to center."></div>
           <section class="preview" aria-label="PDF preview">
             <div class="toolbar">
               <span class="pdfLabel">PDF preview</span>
@@ -99,7 +110,7 @@
                 <button id="zoom" title="Fit width" aria-label="Fit width">100%</button>
                 <button id="plus" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
               </div>
-              <button id="downloadPDF" class="primary" hidden><i data-icon="download"></i> <span>Download PDF</span></button>
+              <button id="downloadPDF" class="primary" aria-label="Download PDF" title="Download PDF" hidden><i data-icon="download"></i> <span>Download PDF</span></button>
             </div>
             <div id="paperView" tabindex="0" role="region" aria-label="Rendered paper"></div>
             <div id="placeholder" role="status">Preparing preview…</div>
@@ -108,6 +119,12 @@
         <div id="alert" role="alert" hidden><i data-icon="circle-alert"></i><span></span><button id="jump" hidden></button><button id="retry">Retry</button></div>
         <div class="bottom">
           <span id="local"><i data-icon="monitor"></i> <span>Files stay in this browser</span></span>
+          <div class="safety" hidden id="safety">
+            <button id="retrySave" hidden>Retry save</button>
+            <button id="showBackup"><i data-icon="archive"></i>Backups</button>
+            <button id="showVersions"><i data-icon="history"></i>History</button>
+            <button id="protect" hidden></button>
+          </div>
           <span class="spacer"></span>
           <span id="job" role="status"></span>
           <button id="build" hidden><i data-icon="refresh-cw"></i><span>Compile</span></button>
@@ -126,11 +143,19 @@
         <form id="credentials" method="post" novalidate>
           <label for="address">Email</label>
           <input type="email" autocomplete="username" id="address" name="email" inputmode="email" autocapitalize="none" placeholder="you@university.edu" required maxlength="254" autofocus>
-          <label for="pass">Password</label>
+          <div id="tokenField" hidden>
+            <label id="tokenLabel" for="token">Verification code</label>
+            <input id="token" type="text" inputmode="numeric" maxlength="90" spellcheck="false" autocapitalize="none" autocomplete="one-time-code">
+          </div>
+          <div id="passwordGroup">
+          <div class="passLabel"><label for="pass" id="passLabel">Password</label><button hidden type="button" id="forgot">Forgot password?</button></div>
           <div class="secret"><input type="password" autocomplete="new-password" id="pass" name="password" placeholder="15+ characters" required maxlength="256" aria-describedby="passHint">
             <button type="button" aria-label="Show password" id="reveal"><i data-icon="eye"></i><i data-icon="eye-off"></i></button>
           </div>
-          <small id="passHint">Use a memorable phrase. Password reset isn’t available yet.</small>
+          <small id="passHint">Use 15 or more characters. A short phrase works well.</small>
+          </div>
+          <button type="button" class="inlineLink" id="resetMethod" hidden></button>
+          <button type="button" class="inlineLink" id="resendReset" hidden>Send a new code</button>
           <p id="accountError" role="alert"></p>
           <button type="submit" class="primary" id="submit"><span>Create account &amp; open editor</span><i data-icon="arrow-right"></i></button>
         </form>
@@ -143,7 +168,61 @@
     <button class="close" aria-label="Close"><i data-icon="x"></i></button>
     <h2 id="libraryTitle">My papers</h2><p>Saved in this browser. Download a copy before clearing site data.</p>
     <div id="items"></div>
+    <div class="libraryTools">
+    <button id="libraryBackup" class="plain"><i data-icon="archive"></i>Backups</button>
     <button class="primary" id="newPaper"><i data-icon="plus"></i>New paper</button>
+    </div>
   </div></dialog>
+  <dialog id="security" aria-labelledby="securityTitle">
+    <div class="card inner">
+      <button class="close" aria-label="Close"><i data-icon="x"></i></button>
+      <div class="accentIcon"><i data-icon="shield-check"></i></div>
+      <h2 id="securityTitle">Protect your account</h2>
+      <p id="securityIntro"></p>
+      <form id="securityForm" novalidate method="post">
+        <div id="securityField">
+          <label for="securityValue" id="securityLabel"></label>
+          <input id="securityValue" required type="password" maxlength="256" spellcheck="false" autocapitalize="none" autocomplete="current-password">
+        </div>
+        <div id="recoveryOutput" hidden>
+          <code id="keyValue"></code>
+          <button class="plain" id="copyKey" type="button">Copy key</button>
+        </div>
+        <p role="status" id="securityMessage"></p>
+        <button id="securitySubmit" type="submit" class="primary"></button>
+        <button type="button" class="inlineLink" id="securityOther" hidden></button>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="backups" aria-labelledby="backupTitle">
+    <div class="card inner">
+      <button class="close" aria-label="Close"><i data-icon="x"></i></button>
+      <div class="accentIcon"><i data-icon="archive"></i></div>
+      <h2 id="backupTitle">Back up my papers</h2>
+      <p id="backupIntro">Drafts live only in this browser. Keep a copy in Files or on a drive before clearing site data.</p>
+      <div class="backupOptions">
+        <button id="saveAll" class="primary"><i data-icon="download"></i><span>Download all papers</span></button>
+        <button id="restoreAll" class="plain"><i data-icon="folder-open"></i>Restore from a file</button>
+        <input id="restoreFile" type="file" hidden>
+      </div>
+      <p class="backupNote" id="backupNote">The file contains editable papers and attachments. Keep it private. Restoring adds missing papers without replacing existing ones.</p>
+      <div class="folderBox" id="folderBox" hidden>
+        <strong>Automatic backup</strong><p id="folderStatus">Save changes to a folder you choose.</p>
+        <button id="connectFolder" class="inlineLink">Choose a folder</button>
+        <button id="stopFolder" class="inlineLink" hidden>Stop automatic backup</button>
+      </div>
+      <p id="backupMessage" role="status"></p>
+      <button id="viewRestored" class="plain" hidden>See my papers</button>
+    </div>
+  </dialog>
+  <dialog id="versions" aria-labelledby="versionTitle">
+    <div class="card inner">
+      <button class="close" aria-label="Close"><i data-icon="x"></i></button>
+      <h2 id="versionTitle">Version history</h2>
+      <p>Open an earlier version as a copy. Your current paper stays intact.</p>
+      <div id="versionsList"></div>
+      <p id="versionMessage" role="status"></p>
+    </div>
+  </dialog>
 </body>
 </html>

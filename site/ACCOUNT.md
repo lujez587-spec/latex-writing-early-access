@@ -1,31 +1,64 @@
 # PaperHarbor 本地编辑器账号
 
-账号只提供注册、登录、查看会话和退出。邮箱未核验，不能作为身份、学校归属或邮箱所有权的证明。这里没有找回密码、邮件、账单、云端稿件或营销订阅。账号 ID 是随机 UUID，前端可用它区分本机草稿。同一台电脑上的其他人仍可能从浏览器存储读取草稿。退出只撤销当前会话。
+注册后即可写作。账号 ID 是随机 UUID，前端可用它区分本机草稿。验证邮箱、重置密码或切换设备都不会把稿件上传到云端。其他能访问本机浏览器存储的人仍可能读到草稿。
 
-## 接入与验证
+邮箱默认未验证。账号持有人可在登录后验证邮箱，也可主动生成一次性恢复密钥。没有配置邮件服务时，只有事先保存过密钥的人可以自行重置忘记的密码。退出仅撤销当前登录。重置成功会撤销该账号的全部会话、恢复密钥和验证码，需要用新密码重新登录。
 
-1. 在受限的 D1 名单库 `LIST` 执行 [accounts.sql](analytics/accounts.sql)。可重复执行，只新建账号、会话、限流表和索引，不改动报名或事件表。限制整个库的访问权限，尤其是导出和备份。
-2. 检查 Pages Functions 的 `SITE_ORIGIN` 是正式 HTTPS 源站，不带路径或末尾斜杠。确认生成的 `dist/_routes.json` 包含 `/api/account`。缺少绑定或源站配置时接口返回 503。
-3. 在 `site` 运行 `node --test account.test.mjs`。测试使用 Node.js 22.13+ 的内存 SQLite、WebCrypto 和真实 SQL，无需连接云端。测试包括并发、写入失败回滚、跨站拒绝、账号隔离和限流。
-4. 在 HTTPS 预览环境使用虚构的 example.com 邮箱和专用密码。注册应返回 201，刷新后会话仍有效。退出后刷新，确认用户为空。重新登录后 ID 应保持不变。正式站测试时在所有账号请求上加 `?qa=1`。预览源站自动归入共享的测试组。生产和测试使用不同的 Cookie、账号和限流窗口。
+## 安装与升级
+
+1. 在部署新版接口前，将 [accounts.sql](analytics/accounts.sql) 应用到绑定名为 `LIST` 的 D1 库。可重复执行。旧库只新增 `account_security` 和 `account_codes` 及索引，保留原凭据、旧会话和已有表。没有安全记录的旧账号会显示为未验证、未设密钥。限制数据库、备份和导出的访问权限。
+2. 把 Pages Functions 的 `SITE_ORIGIN` 设置为正式站的 HTTPS 源站，不带路径或末尾斜杠。确认 `dist/_routes.json` 包含 `/api/account`。缺少必要绑定或源站配置时返回 503。
+3. 邮件默认关闭。仅在正式环境的 Functions 中设置 `ACCOUNT_MAIL_FROM` 和独立的 `ACCOUNT_CODE_SECRET`，后者用密钥管理器生成至少 32 字节高熵随机值，编码为至少 32 字符的字符串。另设 `POSTMARK_SERVER_TOKEN` 或 `RESEND_API_KEY`。两者都有时使用 Postmark，不自动切换。请使用服务商批准的发件地址，把令牌和验证码密钥配置成加密 Secret，避免进入代码、客户端构建、日志或测试环境。轮换验证码密钥会使旧验证码失效。
+4. 仅在配置齐备且请求源站与正式站完全匹配时开放真实邮件。预览域名、`?qa=1` 和 `test:true` 都用独立的测试账号、Cookie 和限流窗口，无法调用真实发信接口。所有预览共用测试组，应只使用虚构地址和专用测试密码。正式站测试时每次请求都加 `?qa=1`。
+5. 本地在 `site` 运行 `node --test account.test.mjs`，使用 Node.js 22.18+、内存 SQLite、WebCrypto 和模拟邮件回执。测试覆盖旧库升级、跨会话隔离、过期、限流、失败回滚和并发重置。通过 [Postmark](https://postmarkapp.com/developer/api/email-api) 与 [Resend](https://resend.com/docs/api-reference/emails/send-email) 的模拟接口测试不保证真实送达或服务商账号获批。
+
+### 迁移现有账号
+
+PaperHarbor 的正式站使用 `https://paperharbor.org`。只有配置为这个站点时，原来的 `https://latex-writing-early-access.pages.dev/write/` 继续识别原账号，便于用户导出本机论文。旧站不发邮件，旧站和新站的 Cookie 互相隔离。其他预览网址不能读取正式账号。在其他项目采用这套代码时，请使用自己的域名，勿把预览地址列入正式登录范围。
+
+### 本地联调
+
+在仅监听回环地址的测试程序内，把 `env.SITE_ORIGIN` 设为 `https://example.org`，用本地 SQLite 模拟 `env.LIST`。使用 `http://127.0.0.1`、`http://localhost` 或 IPv6 回环地址调用 `onRequest`，并在测试程序中注入以下对象。请求的 Origin 应与本地请求网址匹配。示例见 [account.test.mjs](account.test.mjs)。
+
+```js
+const inbox = []
+env.ACCOUNT_CODE_SECRET = 'test-only-'.repeat(4)
+env.ACCOUNT_TEST_MAILBOX = async ({ email, code, purpose }) => {
+  inbox.push({ email, code, purpose })
+}
+```
+
+收件箱是测试代码持有的内存数组，`purpose` 取 `verify` 或 `reset`。仅回环地址的测试组接受函数注入，不接受客户端参数。不要打印验证码、开放读取收件箱的 HTTP 路由或在正式环境设置测试回调。测试提供 `waitUntil` 时，须先等后台任务结束再取码。重置密码时需发送请求验证码时拿到的 Cookie。
 
 ## 客户端协议
 
-所有请求均同源。POST 必须使用 JSON，最多 2048 字节。服务端检查 POST 的 Origin，限制浏览器跨站提交。非浏览器客户端仍可自行设置请求头。客户端用 [passwordProof](writer/proof.js) 计算凭据，不传明文密码，也不要把 proof 放入 URL、分析事件、日志或浏览器长期存储。
+所有请求均同源，POST 使用 JSON，最多 2048 字节。POST 检查 Origin，浏览器不能跨站提交。非浏览器客户端仍能自行设置请求头。客户端用 [passwordProof](writer/proof.js) 计算凭据。不要把明文密码、proof、验证码或恢复密钥放入网址、日志、分析事件或浏览器长期存储。
+
+状态响应是 `{ok:true,mailAvailable,user:null}` 或 `{ok:true,mailAvailable,user:{id,email,emailVerified,hasRecoveryKey}}`。只有生成密钥的成功响应额外包含一次 `recoveryKey`。提示用户将其保存到密码管理器并关闭显示，之后不能重新查看。
 
 | 请求 | 结果 |
 | --- | --- |
-| GET `/api/account` | 200，当前用户或空值 |
-| POST `{action:'register',email,proof}` | 201，自动登录 |
-| POST `{action:'login',email,proof}` | 200，轮换当前会话 |
+| GET `/api/account` | 200，状态 |
+| POST `{action:'register',email,proof}` | 201，自动登录并返回状态。用户主动勾选后可加 `createRecoveryKey:true`，同一事务生成密钥 |
+| POST `{action:'login',email,proof}` | 200，轮换当前会话并返回状态 |
 | POST `{action:'logout'}` | 200，撤销当前会话并清除 Cookie |
+| POST `{action:'requestVerification'}` | 需登录，202，受理验证请求 |
+| POST `{action:'verifyEmail',code}` | 需保留发起请求的登录会话，200，返回更新后的状态 |
+| POST `{action:'requestReset',email}` | 202，受理请求，设置单独的 10 分钟重置 Cookie |
+| POST `{action:'resetPassword',email,code,proof}` | 使用发起请求的浏览器、8 位数字字符串和新密码 proof，200，确认邮箱并重置 |
+| POST `{action:'resetPassword',email,recoveryKey,proof}` | 使用一次性密钥和新密码 proof，200，保留原邮箱验证状态 |
+| POST `{action:'generateRecoveryKey',proof}` | 需登录及当前密码 proof，200，生成或替换密钥并返回状态 |
+| POST `{action:'revokeRecoveryKey',proof}` | 需登录及当前密码 proof，200，撤销密钥并返回状态 |
 
-POST 可加布尔字段 `test:true`。成功体为 `{ok:true,user:{id,email}}` 或 `{ok:true,user:null}`。错误体为 `{ok:false,error}`，不包含数据库异常或用户输入。邮箱和密码不匹配统一返回 401 `invalid_credentials`。重复注册返回 409 `registration_unavailable`，不会自动登录已有账号或覆盖现有会话。这个差异允许推断邮箱是否已注册。格式错误返回 `invalid_input`，跨站返回 403 `forbidden`，限流返回 429 `rate_limited` 和 Retry-After，存储错误返回 503 `unavailable`。
+两种发码和两种重置成功体均为 `{ok:true}`。邮件状态只反映配置。为避免通过找回密码探测账号，后台使用 `waitUntil` 处理账号查询和投递，不论邮箱是否存在、服务商是否接受，都返回相同的 202 和相同格式的重置 Cookie。受理不保证送达。服务商未确认受理时验证码不可用。请提示用户查看垃圾邮件或使用恢复密钥。再次申请同类验证码会覆盖旧码。一个浏览器内每组同时只保存最近一次重置请求的 Cookie。
+
+错误体为 `{ok:false,error}`，不含数据库异常或用户输入。401 `invalid_credentials` 表示邮箱或密码不匹配，401 `sign_in_required` 表示需登录，400 `invalid_code` 表示码或密钥错误、过期、已使用或浏览器不匹配。其他错误包括 `invalid_input`、403 `forbidden`、429 `rate_limited` 和 Retry-After、503 `mail_unavailable` 及 503 `unavailable`。保留原注册接口的 409 `registration_unavailable`，重复注册不能覆盖凭据、密钥或当前会话，但该差异仍允许推断邮箱是否注册。
 
 ## 保护措施与限制
 
-- v1 客户端使用 NFC 密码、站点标记和规范化邮箱，通过 PBKDF2-HMAC-SHA-256 派生 256 位凭据，迭代 600,000 次。浏览器注册表单应要求至少 15 个字符并允许长口令。服务端只能验证 proof 格式，无法检查原始密码强度，也无法证明客户端执行了派生。proof 本身可用于登录，必须像密码一样保密。只通过 HTTPS 提交，登录页避免第三方脚本，严防 XSS。测试时勿复用正式账号密码。
-- 服务端为每个账号生成 128 位随机盐，对 proof 再做 10,000 次 PBKDF2-HMAC-SHA-256，并用派生密钥计算固定消息的 HMAC。D1 保存盐、版本和验证值。验证使用 WebCrypto verify。没有额外的服务端 pepper。更改版本前须安排兼容登录和迁移，尤其不能直接更改邮箱或前端盐。
-- [OWASP 密码存储建议](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)给出了 PBKDF2 参数依据。这里为适应 [Workers Free 的 CPU 限额](https://developers.cloudflare.com/workers/platform/limits/)采用两阶段派生。客户端承担主要计算。仅凭本地测试无法确认生产请求均在 10 ms CPU 内，上线前应观察预览环境 CPU 分位数、1102 错误和 D1 配额。高价值数据上线前应考虑托管认证或具备完整服务端强哈希能力的运行环境，补齐邮箱验证、恢复与凭据轮换。
-- 256 位随机会话令牌仅通过 `__Host-` Cookie 下发，Secure、HttpOnly、SameSite=Strict、Path=/，绝对有效期 7 天。D1 仅保存令牌的 SHA-256。过期立即失效，后续认证请求分批清理过期记录。删除账号行会级联删除会话，不会清除设备上的本地草稿。可参考 [OWASP 会话管理](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)。
-- 每个固定 10 分钟窗口，每组每 IP 最多 30 次，每邮箱最多 8 次注册或登录尝试，包含成功和失败。依赖 Cloudflare 提供的 CF-Connecting-IP。限流表记录按窗口散列的指纹，不存原始 IP，指纹仍可能被枚举。窗口边界可能出现突发流量，共用出口和恶意尝试可能暂时阻断正常用户。上线后监控拒绝率和数据库写入量，必要时增加边缘限流或人机验证。会话与限流过期行在发生后续有效格式的注册或登录时清理，低流量时可能暂留。维护时可按 expires_at 清理过期行。
+- 浏览器使用 NFC 密码、站点标记和规范化邮箱，通过 PBKDF2-HMAC-SHA-256 派生 256 位 proof，迭代 600,000 次。表单应要求至少 15 个字符并允许长口令。服务端只能验证 proof 格式，无法检查原始密码强度或证明浏览器做了派生。proof 本身可登录，必须像密码一样保密。
+- 服务端用 128 位随机盐对 proof 再做 10,000 次 PBKDF2-HMAC-SHA-256，并计算固定消息的 HMAC。D1 保存盐、版本和验证值。使用 WebCrypto verify，不额外使用服务端密码 pepper。密码重置会更换随机盐，登录在创建会话时再次核对盐，防止并发旧密码登录绕过撤销。修改版本、邮箱或前端盐之前应安排迁移。
+- 会话令牌和重置浏览器令牌均为 256 位随机值，仅通过 `__Host-` Cookie 下发，Secure、HttpOnly、SameSite=Strict、Path=/，会话有效期 7 天。D1 保存令牌散列。删除账号行会级联清除关联记录，本机草稿保留。
+- 邮件码使用无偏的 8 位随机数字，保留前导零，有效期 10 分钟，每码最多 5 次错误尝试。HMAC-SHA-256 绑定测试组或正式组、邮箱、用途及浏览器令牌或登录会话。恢复密钥为 256 位随机数，输入时忽略连字符、空格和大小写，只持久化绑定组别和邮箱的 SHA-256 散列。密钥直至替换、撤销或重置时失效。重置、凭据更新和撤销在一个 [D1 批处理事务](https://developers.cloudflare.com/d1/worker-api/d1-database/) 完成。
+- 每个固定 10 分钟窗口内，每组发码上限为每 IP 12 次、每邮箱 3 次。登录、注册和密钥管理共用每 IP 30 次、每邮箱 8 次的窗口。验证码提交与密钥重置各有独立的 30/8 窗口。成功与失败都计入。依赖 Cloudflare 的 CF-Connecting-IP，按窗口散列的限流指纹仍可能被枚举。窗口边界可出现突发请求，共用出口或恶意尝试可能暂时影响正常用户。后续有效请求分批清理过期会话、验证码和限流行。
+- 本地测试无法确认线上 CPU 用量、配额和邮件可达性。上线前应在隔离环境检查 [Workers 限额](https://developers.cloudflare.com/workers/platform/limits/)、D1 写入和错误率。发件服务商需要处理收件地址和邮件正文，应审查其留存设置。登录及恢复页面应使用 HTTPS，避免第三方脚本并防范 XSS。相关设计参考 [OWASP 密码重置](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html) 和 [密码存储](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)。

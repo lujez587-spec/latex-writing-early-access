@@ -7,6 +7,11 @@ import { unzipSync, gunzipSync } from 'fflate'
 let data, index, format
 self.onmessage = async ({data:job}) => {
   try {
+    if (job.extra) {
+      for(const [name,bytes] of Object.entries(unzipSync(job.extra))) data.set(name,bytes)
+      postMessage({ready:true})
+      return
+    }
     if (job.pack) {
       const unpacked = unzipSync(job.pack)
       data = new Map(Object.entries(unpacked))
@@ -17,9 +22,18 @@ self.onmessage = async ({data:job}) => {
     }
     const files = new Map(job.assets)
     files.set(job.main,new TextEncoder().encode(job.source))
-    const fs = bundleFS(index, path=>data.get(path) || null, files)
+    let missing=false
+    const fs = bundleFS(index, path=>{
+      if(!data.has(path))missing=true
+      return data.get(path) || null
+    }, files)
     // The user's document is never used as a URL or run as JavaScript.
-    const {engine:e} = await compileRuns({fs,format,file:job.main,runs:'auto'})
+    let e
+    try{
+      ;({engine:e} = await compileRuns({fs,format,file:job.main,runs:'auto'}))
+    }finally{
+      if(missing&&!job.full){postMessage({needsExtra:true});return}
+    }
     if (e.history > 1 || !e.pdf?.length) {
       const errorAt = Math.max(0,e.log.search(/^!/m))
       postMessage({log:e.log.slice(errorAt,errorAt+3200)})

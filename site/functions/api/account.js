@@ -1,3 +1,5 @@
+import { accountMailer } from '../account-mail.js'
+
 const sessionSeconds = 7 * 24 * 3600
 const windowSeconds = 600
 const utf8 = new TextEncoder()
@@ -73,12 +75,240 @@ async function boundedJson(request) {
   }
 }
 
-function cookie(name, token) {
-  return { 'Set-Cookie': name + '=' + token + '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=' +
-    (token ? sessionSeconds : 0) }
+const fields = {
+  register: ['email', 'proof', 'createRecoveryKey'],
+  login: ['email', 'proof'],
+  logout: [],
+  requestVerification: [],
+  requestReset: ['email'],
+  verifyEmail: ['code'],
+  resetPassword: ['email', 'proof', 'code', 'recoveryKey'],
+  generateRecoveryKey: ['proof'],
+  revokeRecoveryKey: ['proof']
 }
 
-async function account({ request, env }) {
+function cookie(name, token, lifetime = sessionSeconds) {
+  return { 'Set-Cookie': name + '=' + token + '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=' +
+    (token ? lifetime : 0) }
+}
+
+async function cookieHash(request, name) {
+  const token = (request.headers.get('Cookie') || '').split(';').map(s => s.trim())
+    .find(s => s.startsWith(name + '='))?.slice(name.length + 1)
+  return token && validProof.test(token) ? digest(token) : null
+}
+
+const sessionQuery =
+  'SELECT u.id,u.email,u.salt,u.verifier,u.version,a.verified_at,a.recovery_hash IS NOT NULL AS has_key ' +
+  'FROM account_sessions s JOIN account_users u ON u.id=s.user_id ' +
+  'LEFT JOIN account_security a ON a.user_id=u.id WHERE s.token_hash=? AND s.expires_at>? AND u.cohort=?'
+
+function status(user, mailAvailable, key) {
+  const payload = {
+    mailAvailable, user: user ? {
+      id: user.id, email: user.email, emailVerified: user.verified_at != null, hasRecoveryKey: !!user.has_key
+    } : null
+  }
+  if (key) payload.recoveryKey = key.match(/.{8}/g).join('-')
+  return payload
+}
+
+async function limit(db, request, cohort, email, now, group) {
+  const expiry = now - now % windowSeconds + windowSeconds
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown'
+  const prefix = group ? cohort + ':' + group : cohort
+  const send = group === 'send'
+  const [ipSlot, emailSlot] = await Promise.all([
+    rateSlot(db, prefix + ':ip:' + ip, expiry, send ? 12 : 30),
+    rateSlot(db, prefix + ':email:' + email, expiry, send ? 3 : 8)
+  ])
+  const [slot] = await db.batch([
+    ipSlot,
+    db.prepare('DELETE FROM account_limits WHERE rowid IN ' +
+      '(SELECT rowid FROM account_limits WHERE expires_at<=? LIMIT 64)').bind(now),
+    db.prepare('DELETE FROM account_sessions WHERE rowid IN ' +
+      '(SELECT rowid FROM account_sessions WHERE expires_at<=? LIMIT 32)').bind(now),
+    db.prepare('DELETE FROM account_codes WHERE rowid IN ' +
+      '(SELECT rowid FROM account_codes WHERE expires_at<=? LIMIT 32)').bind(now)
+  ])
+  if (!slot.results.length || !await emailSlot.first()) {
+    return fail(429, 'rate_limited', { 'Retry-After': String(expiry - now) })
+  }
+}
+
+const recoveryHash = (cohort, email, key) => digest('PaperHarbor:recovery:v1:' + cohort + ':' + email + ':' + key)
+
+function digits() {
+  // Rejection sampling avoids modulo bias. Leading zeroes are significant.
+  const value = new Uint32Array(1)
+  do { crypto.getRandomValues(value) } while (value[0] >= 4200000000)
+  return String(value[0] % 100000000).padStart(8, '0')
+}
+
+async function codeMAC(secret, cohort, email, purpose, binding, code) {
+  const key = await crypto.subtle.importKey('raw', utf8.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const message = JSON.stringify(['PaperHarbor:code:v1', cohort, email, purpose, binding, code])
+  return hex(await crypto.subtle.sign('HMAC', key, utf8.encode(message)))
+}
+
+const activeSession = 'EXISTS (SELECT 1 FROM account_sessions WHERE user_id=u.id AND token_hash=? AND expires_at>?)'
+
+async function issueCode({ db, cohort, email, now, secret, mailer }, purpose, binding) {
+  const code = digits()
+  const mac = await codeMAC(secret, cohort, email, purpose, binding, code)
+  const challenge = randomHex(16)
+  const verify = purpose === 'verify'
+  // Only the latest request per account and purpose can become usable. A
+  // delayed provider response cannot revive a superseded or revoked code.
+  const row = await db.prepare(
+    'INSERT INTO account_codes(user_id,purpose,challenge,code_mac,binding,expires_at) ' +
+    'SELECT u.id,?,?,?,?,? FROM account_users u WHERE u.cohort=? AND u.email=? AND u.version=1 ' +
+    (verify ? 'AND ' + activeSession + ' AND NOT EXISTS ' +
+      '(SELECT 1 FROM account_security WHERE user_id=u.id AND verified_at IS NOT NULL) ' : '') +
+    'ON CONFLICT(user_id,purpose) DO UPDATE SET challenge=excluded.challenge,code_mac=excluded.code_mac,' +
+    'binding=excluded.binding,expires_at=excluded.expires_at,attempts=0,ready=0 RETURNING user_id'
+  ).bind(purpose, challenge, mac, binding, now + windowSeconds, cohort, email,
+    ...(verify ? [binding, now] : [])).first()
+  if (!row) return
+  try {
+    await mailer({ email, code, purpose })
+  } catch {
+    await db.prepare('DELETE FROM account_codes WHERE user_id=? AND purpose=? AND challenge=?')
+      .bind(row.user_id, purpose, challenge).run()
+    return
+  }
+  await db.prepare('UPDATE account_codes SET ready=1 WHERE user_id=? AND purpose=? AND challenge=?')
+    .bind(row.user_id, purpose, challenge).run()
+}
+
+// Both the attempt counter and the guarded write run in the same transaction.
+// Incorrect attempts exhaust this specific code even across a rate window.
+function challengeCheck({ db, cohort, email, now }, purpose, binding, mac) {
+  const valid = 'purpose=? AND binding=? AND expires_at>? AND attempts<5 AND ready=1'
+  const args = [purpose, binding, now, mac]
+  return {
+    count: db.prepare('UPDATE account_codes SET attempts=attempts+1 WHERE user_id=' +
+      '(SELECT id FROM account_users WHERE cohort=? AND email=?) AND ' + valid + ' AND code_mac<>?')
+      .bind(cohort, email, ...args),
+    match: 'EXISTS (SELECT 1 FROM account_codes WHERE user_id=u.id AND ' + valid + ' AND code_mac=?)',
+    args
+  }
+}
+
+async function verifyEmail(ctx, user, previous, code) {
+  const { db, cohort, email, now, secret } = ctx
+  const mac = await codeMAC(secret, cohort, email, 'verify', previous, code)
+  const check = challengeCheck(ctx, 'verify', previous, mac)
+  const [, verified,, session] = await db.batch([
+    check.count,
+    db.prepare('INSERT INTO account_security(user_id,verified_at) ' +
+      'SELECT u.id,? FROM account_users u WHERE u.id=? AND ' + activeSession + ' AND ' + check.match +
+      ' ON CONFLICT(user_id) DO UPDATE SET verified_at=excluded.verified_at RETURNING user_id')
+      .bind(now, user.id, previous, now, ...check.args),
+    db.prepare("DELETE FROM account_codes WHERE user_id=? AND purpose='verify' AND code_mac=? AND binding=?")
+      .bind(user.id, mac, previous),
+    db.prepare(sessionQuery).bind(previous, now, cohort)
+  ])
+  if (!session.results.length) return fail(401, 'sign_in_required')
+  return verified.results.length ? reply(200, status(session.results[0], true)) : fail(400, 'invalid_code')
+}
+
+async function resetPassword(ctx, input, key, binding, resetName) {
+  const { db, cohort, email, now, secret } = ctx
+  const salt = randomHex(16)
+  const verifier = await credential(input.proof, salt)
+  const check = key ? {
+    match: 'EXISTS (SELECT 1 FROM account_security WHERE user_id=u.id AND recovery_hash=?)',
+    args: [await recoveryHash(cohort, email, key)]
+  } : challengeCheck(ctx, 'reset', binding, await codeMAC(secret, cohort, email, 'reset', binding, input.code))
+
+  // The fresh random salt identifies just this successful rotation. Failed
+  // claims cannot clear sessions, verify an email or consume someone else's key.
+  const changed = 'SELECT id FROM account_users WHERE cohort=? AND email=? AND salt=?'
+  const args = [cohort, email, salt]
+  const results = await db.batch([
+    ...(check.count ? [check.count] : []),
+    db.prepare('UPDATE account_users AS u SET salt=?,verifier=? WHERE cohort=? AND email=? AND version=1 AND ' +
+      check.match + ' RETURNING id').bind(salt, verifier, cohort, email, ...check.args),
+    db.prepare('INSERT INTO account_security(user_id,verified_at) SELECT id,? FROM account_users ' +
+      'WHERE cohort=? AND email=? AND salt=? ON CONFLICT(user_id) DO UPDATE SET ' +
+      'recovery_hash=NULL,verified_at=coalesce(excluded.verified_at,account_security.verified_at)')
+      .bind(key ? null : now, ...args),
+    db.prepare('DELETE FROM account_sessions WHERE user_id=(' + changed + ')').bind(...args),
+    db.prepare('DELETE FROM account_codes WHERE user_id=(' + changed + ')').bind(...args)
+  ])
+  if (!results[check.count ? 1 : 0].results.length) return fail(400, 'invalid_code')
+  return reply(200, {}, cookie(resetName, ''))
+}
+
+async function manageKey(ctx, user, previous, input) {
+  const { db, cohort, email, now, mailer } = ctx
+  if (user.version !== 1 || !await credential(input.proof, user.salt, user.verifier)) {
+    return fail(401, 'invalid_credentials')
+  }
+  const key = input.action === 'generateRecoveryKey' ? randomHex(32) : null
+  const hash = key ? await recoveryHash(cohort, email, key) : null
+  const [changed, session] = await db.batch([
+    db.prepare('INSERT INTO account_security(user_id,recovery_hash) SELECT u.id,? FROM account_users u ' +
+      'WHERE u.id=? AND u.salt=? AND ' + activeSession +
+      ' ON CONFLICT(user_id) DO UPDATE SET recovery_hash=excluded.recovery_hash RETURNING user_id')
+      .bind(hash, user.id, user.salt, previous, now),
+    db.prepare(sessionQuery).bind(previous, now, cohort)
+  ])
+  if (!changed.results.length) return fail(401, 'sign_in_required')
+  return reply(200, status(session.results[0], !!mailer, key))
+}
+
+async function signIn(ctx, input, previous, name) {
+  const { db, cohort, email, now, mailer } = ctx
+  const register = input.action === 'register'
+  const changes = []
+  let id, salt
+  const key = input.createRecoveryKey ? randomHex(32) : null
+  if (register) {
+    id = crypto.randomUUID()
+    salt = randomHex(16)
+    const verifier = await credential(input.proof, salt)
+    changes.push(db.prepare(
+      'INSERT INTO account_users(id,cohort,email,salt,verifier) VALUES (?,?,?,?,?) ' +
+      'ON CONFLICT(cohort,email) DO NOTHING'
+    ).bind(id, cohort, email, salt, verifier))
+    if (key) changes.push(db.prepare(
+      'INSERT INTO account_security(user_id,recovery_hash) SELECT id,? FROM account_users WHERE id=? AND salt=?'
+    ).bind(await recoveryHash(cohort, email, key), id, salt))
+  } else {
+    const row = await db.prepare(
+      'SELECT id,salt,verifier,version FROM account_users WHERE cohort=? AND email=?'
+    ).bind(cohort, email).first()
+    const valid = await credential(input.proof, row?.salt ?? randomHex(16), row?.verifier ?? '0'.repeat(64))
+    if (!valid || row?.version !== 1) return fail(401, 'invalid_credentials')
+    id = row.id
+    salt = row.salt
+  }
+
+  // Check the exact credential generation again inside the transaction.
+  // A concurrent reset must not leave a session for the old password.
+  const next = randomHex(32)
+  const hash = await digest(next)
+  changes.push(db.prepare(
+    'INSERT INTO account_sessions(token_hash,user_id,expires_at) ' +
+    'SELECT ?,id,? FROM account_users WHERE id=? AND cohort=? AND salt=? AND version=1'
+  ).bind(hash, now + sessionSeconds, id, cohort, salt))
+  if (previous) changes.push(db.prepare(
+    'DELETE FROM account_sessions WHERE token_hash=? AND EXISTS ' +
+    '(SELECT 1 FROM account_users WHERE id=account_sessions.user_id AND cohort=?) ' +
+    'AND EXISTS (SELECT 1 FROM account_sessions WHERE token_hash=?)'
+  ).bind(previous, cohort, hash))
+  changes.push(db.prepare(sessionQuery).bind(hash, now, cohort))
+  const result = await db.batch(changes)
+  const user = result.at(-1).results[0]
+  if (!user) return register ? fail(409, 'registration_unavailable') : fail(401, 'invalid_credentials')
+  return reply(register ? 201 : 200, status(user, !!mailer, key), cookie(name, next))
+}
+
+async function account(context) {
+  const { request, env } = context
   const db = env.LIST
   const url = new URL(request.url)
   const read = request.method === 'GET'
@@ -100,92 +330,76 @@ async function account({ request, env }) {
     }
     input = await boundedJson(request)
     if (input === undefined) return fail(413, 'invalid_input')
-    if (!input || !['register','login','logout'].includes(input.action) ||
-        ('test' in input && typeof input.test !== 'boolean')) return fail(400, 'invalid_input')
-    const keys = input.action === 'logout' ? ['action','test'] : ['action','email','proof','test']
-    if (Object.keys(input).some(k => !keys.includes(k))) return fail(400, 'invalid_input')
+    if (!input || typeof input.action !== 'string' || !Object.hasOwn(fields, input.action) ||
+        ('test' in input && typeof input.test !== 'boolean') ||
+        ('createRecoveryKey' in input && typeof input.createRecoveryKey !== 'boolean')) {
+      return fail(400, 'invalid_input')
+    }
+    const allowed = ['action', 'test', ...fields[input.action]]
+    if (Object.keys(input).some(k => !allowed.includes(k))) return fail(400, 'invalid_input')
   }
 
-  const cohort = input.test || url.searchParams.get('qa') === '1' || url.origin !== env.SITE_ORIGIN ? 'test' : 'live'
+  // Existing local drafts on the former Pages origin are keyed by the original
+  // account ID. Only that exact deployment may still sign in for export.
+  const legacy = env.SITE_ORIGIN === 'https://paperharbor.org' &&
+    url.origin === 'https://latex-writing-early-access.pages.dev'
+  const cohort = input.test || url.searchParams.get('qa') === '1' ||
+    (url.origin !== env.SITE_ORIGIN && !legacy) ? 'test' : 'live'
   const name = '__Host-ph-' + cohort
-  const token = (request.headers.get('Cookie') || '').split(';').map(s => s.trim())
-    .find(s => s.startsWith(name + '='))?.slice(name.length + 1)
-  const previous = token && validProof.test(token) ? await digest(token) : null
+  const resetName = '__Host-ph-reset-' + cohort
+  const previous = await cookieHash(request, name)
   const now = Math.floor(Date.now() / 1000)
-  if (read) {
-    const user = previous ? await db.prepare(
-      'SELECT u.id,u.email FROM account_sessions s JOIN account_users u ON u.id=s.user_id ' +
-      'WHERE s.token_hash=? AND s.expires_at>? AND u.cohort=?'
-    ).bind(previous, now, cohort).first() : null
-    return reply(200, { user }, !user && token ? cookie(name, '') : {})
-  }
-  if (input.action === 'logout') {
+  const mailer = accountMailer(env, url, cohort)
+  const { action } = input
+  const needsSession = ['requestVerification','verifyEmail','generateRecoveryKey','revokeRecoveryKey'].includes(action)
+  const user = (read || needsSession) && previous
+    ? await db.prepare(sessionQuery).bind(previous, now, cohort).first() : null
+  if (read) return reply(200, status(user, !!mailer), !user && previous ? cookie(name, '') : {})
+  if (needsSession && !user) return fail(401, 'sign_in_required')
+  if (action === 'logout') {
     if (previous) await db.prepare(
       'DELETE FROM account_sessions WHERE token_hash=? AND EXISTS ' +
       '(SELECT 1 FROM account_users WHERE id=account_sessions.user_id AND cohort=?)'
     ).bind(previous, cohort).run()
-    return reply(200, { user: null }, cookie(name, ''))
+    return reply(200, status(null, !!mailer), cookie(name, ''))
   }
 
-  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : ''
-  if (!validEmail(email) || typeof input.proof !== 'string' || !validProof.test(input.proof)) {
+  const email = user?.email ?? (typeof input.email === 'string' ? input.email.trim().toLowerCase() : '')
+  const reset = action === 'resetPassword'
+  const send = action === 'requestReset' || action === 'requestVerification'
+  const useKey = reset && 'recoveryKey' in input
+  const key = useKey && typeof input.recoveryKey === 'string' ? input.recoveryKey.replace(/[-\s]/g, '').toLowerCase() : ''
+  const needsCode = action === 'verifyEmail' || (reset && !useKey)
+  if (!validEmail(email) ||
+      (fields[action].includes('proof') && (typeof input.proof !== 'string' || !validProof.test(input.proof))) ||
+      (useKey && ('code' in input || !validProof.test(key))) ||
+      (needsCode && (typeof input.code !== 'string' || !/^[0-9]{8}$/.test(input.code)))) {
     return fail(422, 'invalid_input')
   }
-  const expiry = now - now % windowSeconds + windowSeconds
-  const ip = request.headers.get('CF-Connecting-IP') || 'unknown'
-  const [ipSlot, emailSlot] = await Promise.all([
-    rateSlot(db, cohort + ':ip:' + ip, expiry, 30),
-    rateSlot(db, cohort + ':email:' + email, expiry, 8)
-  ])
-  const [slot] = await db.batch([
-    ipSlot,
-    db.prepare('DELETE FROM account_limits WHERE rowid IN ' +
-      '(SELECT rowid FROM account_limits WHERE expires_at<=? LIMIT 64)').bind(now),
-    db.prepare('DELETE FROM account_sessions WHERE rowid IN ' +
-      '(SELECT rowid FROM account_sessions WHERE expires_at<=? LIMIT 32)').bind(now)
-  ])
-  if (!slot.results.length || !await emailSlot.first()) {
-    return fail(429, 'rate_limited', { 'Retry-After': String(expiry - now) })
-  }
+  if ((send || needsCode) && !mailer) return fail(503, 'mail_unavailable')
 
-  const register = input.action === 'register'
-  const changes = []
-  let id
-  if (register) {
-    id = crypto.randomUUID()
-    const salt = randomHex(16)
-    const verifier = await credential(input.proof, salt)
-    changes.push(db.prepare(
-      'INSERT INTO account_users(id,cohort,email,salt,verifier) VALUES (?,?,?,?,?) ' +
-      'ON CONFLICT(cohort,email) DO NOTHING'
-    ).bind(id, cohort, email, salt, verifier))
-  } else {
-    const row = await db.prepare(
-      'SELECT id,salt,verifier,version FROM account_users WHERE cohort=? AND email=?'
-    ).bind(cohort, email).first()
-    const valid = await credential(input.proof, row?.salt ?? randomHex(16), row?.verifier ?? '0'.repeat(64))
-    if (!valid || row?.version !== 1) return fail(401, 'invalid_credentials')
-    id = row.id
+  const group = send ? 'send' : needsCode ? 'code' : reset ? 'recovery' : ''
+  const blocked = await limit(db, request, cohort, email, now, group)
+  if (blocked) return blocked
+  const ctx = { db, cohort, email, now, mailer, secret: env.ACCOUNT_CODE_SECRET }
+  if (send) {
+    const token = action === 'requestReset' ? randomHex(32) : null
+    const binding = token ? await digest(token) : previous
+    // No account lookup or provider latency on the public request path.
+    // Pages supports waitUntil. Tests without it await the local mailbox.
+    const delivery = issueCode(ctx, token ? 'reset' : 'verify', binding).catch(() => {})
+    if (context.waitUntil) context.waitUntil(delivery)
+    else await delivery
+    return reply(202, {}, token ? cookie(resetName, token, windowSeconds) : {})
   }
-
-  // A duplicate registration has no row for the freshly generated UUID.
-  // In that case neither the new nor the previous session may be changed.
-  const next = randomHex(32)
-  const hash = await digest(next)
-  changes.push(db.prepare(
-    'INSERT INTO account_sessions(token_hash,user_id,expires_at) ' +
-    'SELECT ?,id,? FROM account_users WHERE id=? AND cohort=? RETURNING user_id'
-  ).bind(hash, now + sessionSeconds, id, cohort))
-  if (previous) changes.push(db.prepare(
-    'DELETE FROM account_sessions WHERE token_hash=? AND EXISTS ' +
-    '(SELECT 1 FROM account_users WHERE id=account_sessions.user_id AND cohort=?) ' +
-    'AND EXISTS (SELECT 1 FROM account_sessions WHERE token_hash=?)'
-  ).bind(previous, cohort, hash))
-  const result = await db.batch(changes)
-  if (!result[register ? 1 : 0].results.length) {
-    return register ? fail(409, 'registration_unavailable') : fail(401, 'invalid_credentials')
+  if (action === 'verifyEmail') return verifyEmail(ctx, user, previous, input.code)
+  if (reset) {
+    const binding = key ? null : await cookieHash(request, resetName)
+    if (!key && !binding) return fail(400, 'invalid_code')
+    return resetPassword(ctx, input, key, binding, resetName)
   }
-  return reply(register ? 201 : 200, { user: { id, email } }, cookie(name, next))
+  if (needsSession) return manageKey(ctx, user, previous, input)
+  return signIn(ctx, input, previous, name)
 }
 
 export async function onRequest(context) {
