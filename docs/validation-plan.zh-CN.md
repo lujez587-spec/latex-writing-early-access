@@ -29,18 +29,20 @@
 - 小规模预售可以人工在 Stripe Dashboard 对账，记录为受限的订单账本。至少保存订单日期、Checkout Session 或支付 ID、商品、金额币种、付款状态、退款/争议、预计及实际交付时间。采用 webhook 时，以验签后的成功支付状态及订单幂等处理为准，处理延迟成功和重复投递。付款方个人信息留在有权限控制的订单系统中。
 - 正式收费前形成可交付计划，检查账单、退款、取消和访问权限状态同步。上线时按预售条款核销早鸟权益，避免重复收款。
 
-## Umami 事件
+## 阶段 0 的四个事件
 
 | 事件 | 触发口径 | 可用属性 |
 | --- | --- | --- |
 | `waitlist_submit` | 表单服务返回成功后发送。有效人数以实际名单去重结果为准。 | `plan`（可选） |
 | `pricing_click` | 点击定价导航或指定方案入口时发送。 | `placement`、`plan`（可选） |
 | `payment_link_click` | 点击已配置的 Stripe Payment Link 时发送，统计脚本被拦截时结账链接仍可使用。 | `plan` |
-| `article_read` | 视口底部到达文章正文的 50% 时发送，每次文章页面加载最多一次。该事件衡量滚动深度。 | `slug` |
+| `article_read` | 视口底部到达文章正文的 50% 时发送，每次文章页面加载最多一次。该事件衡量滚动深度。 | `source=guide` |
 
-属性值使用站内固定名称。页面路径、来源和 UTM 用于汇总。Umami 不接收邮箱、姓名、Stripe 会话 ID、私有稿件路径或包含这些字段的查询参数。提交成功后可用 `umami.track()` 发送事件。建议用测试版本依次核对四个事件、错误/重复表单、付款未启用、刷新及路由切换，记录截图或回执时间。 [Umami 事件](https://docs.umami.is/docs/track-events) · [Umami 事件属性](https://docs.umami.is/docs/event-data) · [Umami 脚本与排查](https://docs.umami.is/docs/collect-data)
+[Cloudflare Web Analytics](https://developers.cloudflare.com/pages/how-to/web-analytics/) 提供浏览量和访问量。[官方 FAQ](https://developers.cloudflare.com/web-analytics/faq/) 说明其不提供自定义事件。因此当前版本仅向同源 Pages Functions 提交上面四种事件，由 D1 `paperharbor-events.daily_counts` 按 UTC 日期、环境、事件、方案、位置与来源聚合。只接受预设值，来源限定首页或指南，计数表不保存邮箱、URL、访客 ID 或原始查询参数。可选 Umami 默认关闭。查看 [操作说明](../site/README.md)。
 
-有效候补以名单存储为准，真实付款以 Stripe 为准，产品激活以内测业务记录为准。Umami 漏斗描述能被采集到的浏览行为，存在脚本拦截、触发漏失、重复会话和归因不全。点击率优先采用同一观察窗下各事件的唯一会话数除以入口页唯一会话数。每次周报同时记录绝对人数、时区、渠道、环境和缺失范围。只有汇总证据时，报告整体付款和入口点击数，避免把它们当成可以逐一配对的转化数据。 [Umami 过滤](https://docs.umami.is/docs/filters) · [Stripe Payment Link 归因参数](https://docs.stripe.com/payment-links/url-parameters)
+`npm run report` 提供近 28 天事件，`npm run signups` 单独统计实际名单。入口来源仅反映本次点击路径，不代表完整渠道归因。预览和 `?qa=1` 的计数标为 `test`。成功回执可以重复计数，私有部署咨询同样触发成功事件，按 plan=private 区分。名单只看 `paperharbor-waitlist.requests` 中 `cohort='live'` 且 `kind='waitlist'` 的去重邮箱，排除无效和撤回后再判定是否达到门 A。未做邮箱验证。先对名单人工复核，再作采购决定。
+
+当前没有真实支付链接，不能用点击或测试事件计为付款。脚本拦截、网络错误及无 JavaScript 的原生提交都可能造成漏计。页面浏览量和事件汇总没有可互相匹配的用户 ID。周报写明日期、口径和样本数，单列事件次数、有效人数、咨询与 Stripe 核账结果。
 
 ## 阶段 1、阶段 2 与 B2B 验收
 
@@ -53,12 +55,12 @@
 
 | 环节 | 待接入或待验收 |
 | --- | --- |
-| 第 0 阶段发布 | 生产站地址和发布环境，可先用静态托管提供的免费子域名。验收候补名单持久化、去重、可复核及权限，补齐真实经营主体和联系邮箱、隐私信息和提交授权，配置线上 Umami Host 与 Website ID 并验收四事件回流。Umami Cloud 有免费 Hobby 档，超过免费上限后当月采集会暂停。 [Cloudflare Pages](https://developers.cloudflare.com/pages/) · [Umami 官方定价](https://umami.is/pricing) |
+| 第 0 阶段发布 | 生产站地址和发布环境，可先用静态托管提供的免费子域名。验收候补名单持久化、去重、可复核及权限，补齐真实经营主体和联系邮箱、隐私信息和提交授权，使用 Cloudflare Web Analytics 和 D1 核对页面与事件回流，Umami 可选。 [Cloudflare Pages](https://developers.cloudflare.com/pages/) · [Umami 官方定价](https://umami.is/pricing) |
 | 第 0 阶段预售 | Stripe live 收款主体、经确认的金额币种和权益、交付及退款条款、有效 Payment Link、沙盒付款与退款验收和人工对账负责人。Stripe 标准定价按符合条件的交易收费，费用按账号地区及支付方式查验。 [Stripe 定价](https://stripe.com/pricing) · [支付链接](https://docs.stripe.com/payment-links) |
 | 第 1 阶段内测 | 达到决策门 A，核对可购型号和完整成本，完成许可与镜像审查、版本锁定、上线前外部用户验收，并配置邀请和分批观测。 |
 | 第 2 阶段收费 | 达到决策门 B，以客户场景核对当前权益与资源限制，并验收正式支付、退款取消、访问开通、收据/账单和售后。 |
 | B2B 试点 | 获得客户意向、确认价格和部署范围，明确双方服务器及数据责任，以及部署验收、移交和故障响应安排。 |
 
-落地页通过构建环境接入 `FORMSPREE_ENDPOINT`、`UMAMI_SCRIPT_URL` 和 `UMAMI_WEBSITE_ID`。Umami 另支持可选 `UMAMI_HOST_URL`。正式域名确认后设置 `SITE_URL`。Solo 和 Team 分别读取 `PAYMENT_LINK_SOLO`、`PAYMENT_LINK_TEAM`；私有部署入口用于咨询意向。默认构建的这些业务集成待配置，接入后需验收实际记录。
+当前使用免费子域名和独立 Cloudflare D1 名单库。切换 Formspree 时，只向一个入口发送，检查正式回执并合并历史名单。Free、Solo 和 Team 对应 `PAYMENT_LINK_FREE`、`PAYMENT_LINK_SOLO` 和 `PAYMENT_LINK_TEAM`。Free 只允许零金额。私有实例保留咨询入口。可选服务的限制如下。
 
 Formspree 免费档每月有 50 次提交额度，面板仅显示过去 30 天。额度按提交次数计算，重复、测试和不合格的提交会压缩达到 50 位有效候补所需的余量。用独立表单验收，按周保存受限名单及累计有效数，接近额度时检查余量和超量记录。若预计在本月收满，应在额度耗尽前选择能保持零固定基础设施预算并满足数据要求的名单方案。 [Formspree 账号限制](https://help.formspree.io/articles/account-management/account-limits) · [超量提交说明](https://help.formspree.io/articles/form-and-project-settings/over-limit-submissions/)

@@ -26,10 +26,28 @@ async function doCompileWithLock(request, stats, timings) {
 }
 async function admittedCompile(request, stats, timings) {`
 ).replace(
+  'async function _runSynctex(projectId, userId, command, opts) {',
+  `async function _runSynctex(...args) {
+  return queue.run(Symbol('synctex'), () => admittedSyncTeX(...args))
+}
+async function admittedSyncTeX(projectId, userId, command, opts) {`
+).replace(
+  'async function wordcount(projectId, userId, filename, image, request) {',
+  `async function wordcount(...args) {
+  return queue.run(Symbol('wordcount'), () => admittedWordcount(...args))
+}
+async function admittedWordcount(projectId, userId, filename, image, request) {`
+).replace(
   'async function stopCompile(projectId, userId) {',
   'async function stopCompile(projectId, userId) {\n  if (queue.cancel(getCompileName(projectId, userId))) return'
 ))
-// Match the arch of the daemon VM. Resolve the same image by digest, independent of mutable tags.
+// Every job is auto-removed. A stable name can address the previous job during Docker's
+// removal window and make an immediate retry fail with HTTP 409. Keep the original
+// project prefix and 32-hex suffix shape used by the upstream cleanup process.
 fs.writeFileSync('DockerRunner.mjs', dockerRunner
+  .replace('const fingerprint = DockerRunner._fingerprintContainer(options)',
+    'const fingerprint = globalThis.crypto.randomUUID().replaceAll("-", "")')
+  .replace("logger.warn({ err, containerId }, 'failed to kill container')",
+    "if (err) logger.warn({ err, containerId }, 'failed to kill container')")
   .replace('Image: image,', "Image: 'ghcr.io/ayaka-notes/texlive-basic@sha256:54997398b8171e3210ba3ede09fc471db32619c24d2d94b1f09ca1bccbe4eb79',")
   .replace('bin/x86_64-linux/', "bin/${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}-linux/"))

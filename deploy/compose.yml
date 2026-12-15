@@ -80,9 +80,16 @@ services:
       ALL_TEX_LIVE_DOCKER_IMAGE_NAMES: TeX Live Basic 2026
       IMAGE_ROOT: ghcr.io/ayaka-notes
       ALLOWED_IMAGES: *tex
-      TEXLIVE_IMAGE_USER: tex
+      # Upstream /etc/overleaf/env.sh sets this same UID in sibling mode.
+      TEXLIVE_IMAGE_USER: www-data
       COMPILE_TIMEOUT: "60"
-      COMPILE_GROUP_DOCKER_CONFIGS: '{"standard":{"HostConfig.NetworkMode":"none","HostConfig.PidsLimit":128,"HostConfig.NanoCpus":1000000000,"HostConfig.Memory":1073741824,"HostConfig.MemorySwap":1073741824,"HostConfig.AutoRemove":true}}'
+      COMPILE_GROUP_DOCKER_CONFIGS: >-
+        {
+          "standard": {"HostConfig.NetworkMode":"none","HostConfig.PidsLimit":128,"HostConfig.NanoCpus":1000000000,"HostConfig.Memory":1073741824,"HostConfig.MemorySwap":1073741824,"HostConfig.AutoRemove":true},
+          "wordcount": {"HostConfig.NetworkMode":"none","HostConfig.PidsLimit":128,"HostConfig.NanoCpus":1000000000,"HostConfig.Memory":1073741824,"HostConfig.MemorySwap":1073741824,"HostConfig.AutoRemove":true},
+          "synctex": {"HostConfig.NetworkMode":"none","HostConfig.PidsLimit":128,"HostConfig.NanoCpus":1000000000,"HostConfig.Memory":1073741824,"HostConfig.MemorySwap":1073741824,"HostConfig.AutoRemove":true},
+          "synctex-output": {"HostConfig.NetworkMode":"none","HostConfig.PidsLimit":128,"HostConfig.NanoCpus":1000000000,"HostConfig.Memory":1073741824,"HostConfig.MemorySwap":1073741824,"HostConfig.AutoRemove":true}
+        }
     healthcheck:
       test: ["CMD-SHELL", "test -S /var/run/docker.sock && curl -fsS http://127.0.0.1/status | grep -q 'web is alive' && curl -fsS http://127.0.0.1:3013/status | grep -q 'CLSI is alive'"]
       start_period: 120s
@@ -110,10 +117,11 @@ services:
         aliases: [editor.test]
   kuma:
     profiles: [monitor]
-    image: louislam/uptime-kuma:2@sha256:d4cc60d8f4f2b103425ae4206ddbb2f2cc8f01b3280c7b9f9b4f1a5dc9eb279e
+    image: louislam/uptime-kuma:2-slim@sha256:4028be66c425621731407e992343d486f7b74e4e28956de032ce85552285beaa
     ports: ["127.0.0.1:3001:3001"]
     environment:
       NODE_EXTRA_CA_CERTS: /etc/lab-ca.crt
+      UPTIME_KUMA_DB_TYPE: sqlite
     volumes:
       - ./state/kuma:/app/data
       - ./state/lab-ca.crt:/etc/lab-ca.crt:ro

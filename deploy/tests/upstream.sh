@@ -13,7 +13,9 @@ done
   node ../image/patch.mjs
   for file in CommandRunner.js DockerRunner.mjs CompileManager.js; do node --check "$file"; done
   grep -Fq 'Local TeX disabled' CommandRunner.js
-  grep -Fq 'return queue.run' CompileManager.js
+  test "$(grep -Fc 'return queue.run' CompileManager.js)" = 3
+  grep -Fq 'if (queue.cancel(' CompileManager.js
   grep -Fq 'texlive-basic@sha256:' DockerRunner.mjs
+  grep -Fq 'const fingerprint = globalThis.crypto.randomUUID()' DockerRunner.mjs
   echo "Pinned source guards passed."
 )

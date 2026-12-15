@@ -1,61 +1,65 @@
 #!/usr/bin/env bash
-# Offline snapshot of a single isolated lab instance with bind-mounted persistent data.
+# Cold backup and verified restore on a dedicated, disposable Linux VM.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
-[[ "$(uname)" = Linux && -S /var/run/docker.sock ]] || exit 1
-unset DOCKER_CONTEXT COMPOSE_FILE COMPOSE_PROFILES LAB_ROOT LAB_SOCKET
-export DOCKER_HOST=unix:///var/run/docker.sock
-if [[ "${1:-}" = backup ]]; then grep -Fxq "LAB_ROOT=$PWD" .env; fi
-test "$(stat -c %a ops/private.env)" = 600
-grep -Eq '^RESTIC_REPOSITORY=s3:https://[^ ]+/[^ ]+' ops/private.env
-for k in RESTIC_PASSWORD AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do grep -Eq "^${k}=.+" ops/private.env; done
-exec 9>.snapshot-lock
-flock -n 9
-compose() { docker compose -p ayaka-lab -f compose.yml "$@"; }
-image=restic/restic@sha256:39d9072fb5651c80d75c7a811612eb60b4c06b32ffe87c2e9f3c7222e1797e76
-restic() { docker run --rm --env-file ops/private.env "${mounts[@]}" "$image" --no-cache "$@"; }
-mounts=()
-case "${1:-}" in
-  init|snapshots|check) restic "$1" ;;
-  backup)
-    restic snapshots >/dev/null
-    for svc in caddy editor mongo redis; do
-      test "$(docker inspect -f '{{.State.Health.Status}}' "$(compose ps -q "$svc")")" = healthy
-    done
-    for path in state/editor/data state/mongo/WiredTiger state/redis/appendonlydir; do test -e "$path"; done
-    # Preserve pre-backup state. On error, try to bring back only this instance.
-    resume() {
-      compose start mongo redis
-      compose up -d --no-deps --wait --wait-timeout 150 mongo redis
-      compose up -d --no-deps --wait --wait-timeout 360 editor
-      compose up -d --no-deps --wait --wait-timeout 90 caddy
-    }
-    trap resume EXIT
-    compose stop -t 120 caddy
-    compose stop -t 120 editor
-    test -z "$(docker ps -q --filter 'label!=com.docker.compose.project=ayaka-lab')" || { echo "Sibling still active" >&2; exit 1; }
-    compose stop -t 120 redis mongo
-    for svc in editor redis mongo; do
-      test "$(docker inspect -f '{{.State.Status}}:{{.State.ExitCode}}' "$(compose ps -aq "$svc")")" = exited:0
-    done
-    mounts=(-v "$PWD/state/editor:/state/editor:ro" -v "$PWD/state/mongo:/state/mongo:ro" -v "$PWD/state/configdb:/state/configdb:ro" -v "$PWD/state/redis:/state/redis:ro" -v "$PWD/.env:/secrets/lab.env:ro")
-    restic backup --host ayaka-lab --tag offline /state/editor /state/mongo /state/configdb /state/redis /secrets/lab.env
-    trap - EXIT
-    resume
-    restic check
-    ;;
+source ops/host.sh
+source ops/backup.sh
+lab_host
+operation=${1:-}
+case "$operation" in
+  backup) lab_env; lab_containers up ;;
   restore)
     [[ "${2:-}" =~ ^[0-9a-f]{8,64}$ ]] || { echo "Explicit snapshot ID required" >&2; exit 2; }
+    [[ ! -e state && ! -e .env ]] || { echo "Restore on a clean VM only." >&2; exit 1; }
+    lab_containers fresh ;;
+  init|snapshots|check) lab_containers up ;;
+  *) echo "Usage: ops/snapshot init | snapshots | check | backup | restore SNAPSHOT_ID" >&2; exit 2 ;;
+esac
+for cmd in flock timeout gzip; do command -v "$cmd" >/dev/null; done
+[[ -f ops/private.env && ! -L ops/private.env && "$(stat -c %a ops/private.env)" = 600 ]]
+check_repository_env ops/private.env || { echo "Check repository settings against ops/private.env.example." >&2; exit 1; }
+exec 9>.snapshot-lock
+flock -n 9
+image=restic/restic@sha256:39d9072fb5651c80d75c7a811612eb60b4c06b32ffe87c2e9f3c7222e1797e76
+mounts=()
+ca_mount=()
+ca_arg=()
+if [[ -e ops/storage-ca.crt ]]; then
+  [[ -f ops/storage-ca.crt && ! -L ops/storage-ca.crt && -s ops/storage-ca.crt ]]
+  ca_mount=(-v "$PWD/ops/storage-ca.crt:/storage-ca.crt:ro")
+  ca_arg=(--cacert /storage-ca.crt)
+fi
+stopped=no
+tmpdir=$(mktemp -d "$PWD/.tmp-backup.XXXXXXXX")
+trap finish_snapshot EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+restic() {
+  local limit=1800s
+  if [[ "$1" = snapshots ]]; then limit=120s; fi
+  timeout -k 15s "$limit" docker run --rm --cidfile "$tmpdir/restic.cid" --env-file ops/private.env "${ca_mount[@]}" "${mounts[@]}" "$image" --no-cache "${ca_arg[@]}" "$@"
+  rm -f "$tmpdir/restic.cid"
+}
+case "$operation" in
+  init|snapshots|check) restic "$operation" ;;
+  backup) cold_backup ;;
+  restore)
     target="$PWD/restore-$2"
-    mkdir -m 700 "$target"  # deliberately refuses existing destinations
+    mkdir -m 700 "$target"
     mounts=(-v "$target:/restore")
     restic restore "$2" --target /restore --verify
     test -s "$target/state/mongo/WiredTiger"
     test -d "$target/state/redis/appendonlydir"
     test -d "$target/state/editor/data"
     test -s "$target/secrets/lab.env"
+    if [[ -e "$target/dump/sharelatex.archive.gz" ]]; then
+      gzip -t "$target/dump/sharelatex.archive.gz"
+    else
+      echo "No logical dump in snapshot. Verify legacy format before proceeding." >&2
+      exit 1
+    fi
     echo "Restored to $target. No live state has been replaced."
     ;;
-  *) echo "Usage: ops/snapshot init | snapshots | check | backup | restore SNAPSHOT_ID" >&2; exit 2 ;;
 esac

@@ -1,0 +1,37 @@
+[
+  {
+    "name": "PaperHarbor editor HTTPS",
+    "type": "keyword",
+    "url": "https://editor.test/status",
+    "method": "GET",
+    "keyword": "web is alive",
+    "accepted_statuscodes": ["200"],
+    "ignoreTls": false,
+    "interval": 60,
+    "maxretries": 2,
+    "retryInterval": 60
+  },
+  {
+    "name": "PaperHarbor Caddy HTTPS",
+    "type": "http",
+    "url": "https://editor.test/_edge",
+    "method": "GET",
+    "accepted_statuscodes": ["200"],
+    "ignoreTls": false,
+    "interval": 60,
+    "maxretries": 2,
+    "retryInterval": 60
+  },
+  {
+    "name": "PaperHarbor data disk",
+    "type": "push",
+    "interval": 120,
+    "maxretries": 0
+  },
+  {
+    "name": "PaperHarbor verified backup age",
+    "type": "push",
+    "interval": 120,
+    "maxretries": 0
+  }
+]

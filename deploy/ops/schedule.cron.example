@@ -2,3 +2,4 @@
 PATH=/usr/local/bin:/usr/bin:/bin
 15 3 * * * cd /srv/ayaka/deploy && ./ops/snapshot backup
 * * * * * cd /srv/ayaka/deploy && ./ops/disk
+* * * * * cd /srv/ayaka/deploy && ./ops/backup-age

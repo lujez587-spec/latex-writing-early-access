@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source ops/kuma.sh
+previous=0 failed=no
+if [[ -f state/.backup-ok ]]; then previous=$(stat -c %Y state/.backup-ok); fi
+if [[ -e state/.backup-failed ]]; then failed=yes; fi
+read -r status message <<< "$(backup_status "$(date +%s)" "$previous" "$failed")"
+kuma_push ops/kuma-backup.token "$status" "$message"

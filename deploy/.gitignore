@@ -2,8 +2,10 @@
 state/
 .tmp-*
 ops/private.env
+ops/storage-ca.crt
 *.log
 
 .snapshot-lock
 ops/kuma.token
 restore-*/
+ops/kuma-backup.token

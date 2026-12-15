@@ -1,5 +1,5 @@
 /** Single CLSI process. A slot belongs to the compile promise, not to the HTTP connection. */
-export function makeQueue(Errors, slots = 2, capacity = 8, waitMs = 30000) {
+export function makeQueue(Errors, slots = 2, capacity = 8, waitMs = 30000, now = () => performance.now()) {
   const active = new Set()
   const pending = []
   const busy = () => new Errors.TooManyCompileRequestsError()
@@ -10,16 +10,28 @@ export function makeQueue(Errors, slots = 2, capacity = 8, waitMs = 30000) {
     clearTimeout(item.timer)
     return true
   }
-  function start(item) {
+  async function start(item) {
     active.add(item.key)
-    Promise.resolve().then(item.task).then(item.resolve, item.reject).finally(() => {
+    try {
+      // Keep the task asynchronous so a synchronous exception cannot disrupt dispatch.
+      const result = await Promise.resolve().then(item.task)
       active.delete(item.key)
-      if (pending.length) {
-        const next = pending[0]
-        remove(next)
-        start(next)
+      item.resolve(result)
+    } catch (error) {
+      active.delete(item.key)
+      item.reject(error)
+    }
+    while (pending.length) {
+      const next = pending[0]
+      remove(next)
+      // Event-loop stalls can delay the timer until after this microtask.
+      if (now() >= next.deadline) {
+        next.reject(busy())
+        continue
       }
-    })
+      start(next)
+      break
+    }
   }
   return {
     run(key, task) {
@@ -30,6 +42,7 @@ export function makeQueue(Errors, slots = 2, capacity = 8, waitMs = 30000) {
         const item = { key, task, resolve, reject }
         if (active.size < slots) return start(item)
         if (pending.length >= capacity) return reject(busy())
+        item.deadline = now() + waitMs
         pending.push(item)
         item.timer = setTimeout(() => {
           if (remove(item)) reject(busy())

@@ -1,34 +1,40 @@
 #!/usr/bin/env bash
-# Only after Gate A, on an isolated, disposable Linux VM.
+# Disposable, dedicated Linux VM only. Both modes bind exclusively to loopback.
 set -euo pipefail
 cd "$(dirname "$0")"
 umask 077
-fail() { echo "$*" >&2; exit 1; }
-[[ "$(uname)" = Linux && -S /var/run/docker.sock ]] || fail "Dedicated Linux VM with local Docker required."
-[[ "$PWD" =~ ^/[a-zA-Z0-9./_-]+$ ]] || fail "Use an absolute path without spaces or punctuation."
-unset DOCKER_CONTEXT COMPOSE_FILE COMPOSE_PROFILES LAB_ROOT LAB_SOCKET SESSION_SECRET INVITE_TOKEN_SECRET
-export DOCKER_HOST=unix:///var/run/docker.sock
-[[ "${1:-}" != up || -z "$(docker ps -aq --filter 'label!=com.docker.compose.project=ayaka-lab')" ]] || fail "Shared host or unrelated sibling containers found. Do not use this daemon."
-compose() { docker compose -f compose.yml -p ayaka-lab "$@"; }
-if [[ ! -e .env ]]; then
-  [[ "${1:-}" = up && "${2:-}" = --after-gate-a ]] || fail "Gate A required. Read README.md."
-  [[ -z "$(docker ps -aq)" ]] || fail "Use a fresh VM."
-  (set -C; printf 'LAB_ROOT=%s\nLAB_SOCKET=/var/run/docker.sock\nSESSION_SECRET=%s\nINVITE_TOKEN_SECRET=%s\n' "$PWD" "$(openssl rand -hex 48)" "$(openssl rand -base64 32)" >.env)
+source ops/host.sh
+lab_host
+if [[ "${1:-}" = up ]]; then
+  case "${2:-}" in
+    --isolated-local|--after-gate-a) ;;
+    *) echo "Read README.md. Dedicated disposable Linux VM required." >&2; exit 1 ;;
+  esac
+  if [[ ! -e .env ]]; then
+    lab_containers fresh
+    session=$(openssl rand -hex 48)
+    invite=$(openssl rand -base64 32)
+    (set -C; printf 'LAB_ROOT=%s\nLAB_SOCKET=/var/run/docker.sock\nSESSION_SECRET=%s\nINVITE_TOKEN_SECRET=%s\n' "$PWD" "$session" "$invite" >.env)
+    unset session invite
+  else
+    lab_containers up
+  fi
 fi
-grep -Fxq "LAB_ROOT=$PWD" .env || fail "Paths changed. Check backup restoration instructions."
-grep -Fxq 'LAB_SOCKET=/var/run/docker.sock' .env || fail "Unexpected engine socket."
+lab_env
 case "${1:-}" in
   up)
-    [[ "${2:-}" = --after-gate-a ]] || fail "Gate A required."
-    docker pull ghcr.io/ayaka-notes/texlive-basic@sha256:54997398b8171e3210ba3ede09fc471db32619c24d2d94b1f09ca1bccbe4eb79
+    mkdir -p state
+    tex_image=ghcr.io/ayaka-notes/texlive-basic@sha256:54997398b8171e3210ba3ede09fc471db32619c24d2d94b1f09ca1bccbe4eb79
+    docker image inspect "$tex_image" >/dev/null 2>&1 || docker pull "$tex_image"
     ./tests/tex.sh
     compose up -d --build --wait --wait-timeout 500
     compose cp caddy:/data/caddy/pki/authorities/local/root.crt state/lab-ca.crt
+    chmod 644 state/lab-ca.crt
     curl -4 --noproxy '*' -fsS --cacert state/lab-ca.crt https://localhost:8443/status | grep -q 'web is alive'
     echo "Local HTTPS responds. End-to-end sandbox acceptance is still required."
     ;;
-  monitor) test -s state/lab-ca.crt; compose --profile monitor up -d --no-deps kuma ;;
+  monitor) test -s state/lab-ca.crt; lab_containers up; compose --profile monitor up -d --no-deps kuma ;;
   ps) compose --profile monitor ps -a ;;
   stop) compose --profile monitor stop ;;
-  *) fail "Usage: ./lab up --after-gate-a | monitor | ps | stop" ;;
+  *) echo "Usage: ./lab up --isolated-local | up --after-gate-a | monitor | ps | stop" >&2; exit 1 ;;
 esac

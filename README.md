@@ -1,40 +1,45 @@
-# PaperHarbor — 自托管 LaTeX 协作写作平台（暂名）
+# PaperHarbor · 你写论文，我管服务器
 
-> 状态：阶段 0，验证需求。这里是落地页和实验性部署资料，不是已经上线的托管写作服务。PaperHarbor 是项目暂名，与 Overleaf、Ayakaleaf 无隶属关系。
+[访问首页](https://latex-writing-early-access.pages.dev/) · [阅读 2026 自托管对比](https://latex-writing-early-access.pages.dev/overleaf-alternatives/) · [审查与验收](docs/status.zh-CN.md)
 
-## 一句话
+**当前处于阶段 0，欢迎报名。** PaperHarbor 是暂用名。网站提供三个可下载的示例、真实的本地编译 PDF 和候补入口。在线编辑器仅在一次性虚拟机中验证过，尚未对公众开放。这里与 Overleaf 或 Ayakaleaf 没有隶属关系。
 
-用开源软件降低研究团队协作写 LaTeX 和自行运维的门槛：用户可自行部署，未来也可以选择付费托管或在自己的服务器上获得部署和运维服务。
+## 为什么做
 
-## 先验证，再投入
+第三位作者加入论文后，Overleaf Free 每项目仅能邀请一位协作者的限制就可能成为障碍。实验室还需要控制未发表稿件的存放位置，有些团队愿意使用开源软件，却没有人能长期维护编译和备份服务。
 
-1. **现在**：公开落地页，收集候补名单和对目标价格的兴趣；真实付款需要先配置支付、明确交付时间和退款安排。当前价格及功能均是设想，不构成已经可用的服务。
-2. **决策门 A**：候补注册达到 30–50 人或出现真实付款后，才考虑租服务器并邀请用户内测；未达标就检查人群、关键词及价值主张。
-3. **内测后**：内测激活率至少 20%，并且用户主动询问付费，才接正式订阅。机构服务可先与 3–5 个实验室讨论在其自有服务器部署。
+我们计划让团队免费自托管完整开源代码，托管和运维服务可选。个人与小团队可选择共享托管，实验室可购买专属实例，或委托我们在学校自己的服务器上部署与维护。价格是待验证的估算，未开通收款。参阅[市场核验](docs/market-evidence.zh-CN.md)。
 
-详细口径及原计划见 `docs/`。目前没有租生产服务器、没有移动应用、没有 Kubernetes、也没有自建计费系统。
+## 半小时了解项目
 
-## 目录
+| 时间 | 看什么 | 能回答什么 |
+| --- | --- | --- |
+| 前 5 分钟 | 打开公开首页，切换示例，下载源码和 PDF，对比五档价格 | 目标用户是谁，目前能做什么 |
+| 5–10 分钟 | [验证计划](docs/validation-plan.zh-CN.md) | 什么时候继续投入，什么算激活或付款 |
+| 10–15 分钟 | [网站与数据说明](site/README.md) | 名单、私有部署咨询、点击次数在哪里看 |
+| 15–20 分钟 | [审查与验收](docs/status.zh-CN.md) | 哪些结果有实测支持，还有哪些风险 |
+| 20–30 分钟 | [部署实验](deploy/README.md)和[值班手册](deploy/RUNBOOK.md) | 为何只在独立虚拟机运行，如何备份和恢复 |
 
-- `site/`：轻量静态首页、比较文章，以及构建与接入说明。
-- `deploy/`：基于 Ayakaleaf Pro 的隔离部署实验资料。仅在门 A 达标后考虑真实部署；本地测试结果不等于公网安全验收。
-- `docs/`：验证方案、指标和市场事实核查。
-- `LICENSE`：本仓库使用 AGPL-3.0；第三方组件各自遵循其许可证，Ayakaleaf Pro 是独立项目。
+## 现在做什么
 
-## 当前状态
+1. 观察网站的真实注册。登录 Cloudflare，在 D1 的 `paperharbor-waitlist` 中打开 `requests`，按 `live` 和 `waitlist` 筛选。访客邮箱只用于已说明的联系目的。用 `paperharbor-events` 查事件，Web Analytics 查流量。不要把名单或密钥放进 Git。
+2. 门 A 要求 30–50 位有效候补或一笔已核实的真实外部付款。测试提交、重复注册、咨询和点击单列。未达标就复盘搜索词、渠道和目标人群。达标后再评估服务器、邀请内测。私有部署可独立访谈 3–5 家机构，先核实需求。
+3. 激活率达到 20% 且用户主动询问付费后，再接入正式收费。当前未租 VPS，未建设计费系统、移动应用或 Kubernetes 集群。
 
-[公开落地页](https://latex-writing-early-access.pages.dev/)已经发布；候补、统计和收款尚未连接。完整编辑器和服务尚未上线。详见 [交付状态](docs/status.zh-CN.md)。
+## 本地看网站
 
-## 从哪里开始
+使用 Node.js 22.13+ 和 Python 3。在仓库根目录执行以下三条命令。静态预览不含云端写入功能。
 
-1. 读 `docs/` 里的验证方案，明确阶段和决策门。
-2. 读 `site/README.md`，本地构建落地页；按说明设置候补表单、分析和付款链接。没有配置的功能不能计入已完成。
-3. 只在隔离的测试环境阅读和验证 `deploy/README.md`；LaTeX 可执行不可信代码，沙箱和恢复流程未经验证前，不向公网提供编译。
+```sh
+cd site
+npm test && npm run build
+python3 -m http.server 8315 --bind 127.0.0.1 --directory dist
+```
 
-网站上线后的第一步是完成真实表单提交与事件核对；确认域名后再连接 Google Search Console。部署的技术验收和产品的首次编译、邀请协作者体验，都需要单独实际测试。
+[打开本机预览](http://127.0.0.1:8315/)。正式站采用 Cloudflare Pages Direct Upload。候补与统计由 Pages Functions 和两个独立 D1 库提供。表单也支持切换 Formspree。Stripe 只保留可配置的 Payment Link 入口。
 
-## 协议与来源
+## 开源协议和上游
 
-本仓库以 [GNU AGPL v3](LICENSE) 授权。网络用户访问修改后的 AGPL 程序时，可能需要向这些用户提供相应源代码；具体义务取决于如何组合、修改和分发程序，应逐项审查上游协议。自托管并不等于必须公开未修改的私人论文内容。
+本仓库使用 [GNU AGPL v3](LICENSE)，字体及第三方组件按各自许可证使用。首选 [Ayakaleaf Pro](https://github.com/ayaka-notes/ayakaleaf-pro)，备选 [Overleaf Community Edition](https://github.com/overleaf/overleaf) 和 [Toolkit](https://github.com/overleaf/toolkit)。修改联网提供的 AGPL 程序时，须按第 13 条向远程交互用户显著提供免费获得对应源码的机会。发布前检查具体版本与其他适用条款。论文内容的权利与软件许可证分别处理。
 
-拟选上游：[Ayakaleaf Pro](https://github.com/ayaka-notes/ayakaleaf-pro)；备选：[Overleaf Community Edition](https://github.com/overleaf/overleaf) 与 [Toolkit](https://github.com/overleaf/toolkit)。上游功能以其文档及本项目实际验收为准。
+仓库公开。提交讨论和问题时，请只使用合成示例，移除所有邮箱、令牌、邀请链接及未发表内容。

@@ -42,3 +42,21 @@ test('expired waiter never starts, exceptions release slot', async () => {
   await tick()
   assert.equal(await q.run(4, () => 42), 42)
 })
+test('reusing a key immediately after fulfillment or rejection needs no extra tick', async () => {
+  const q = makeQueue(errors, 1)
+  assert.equal(await q.run('key', () => 1), 1)
+  assert.deepEqual(q.counts(), {running:0, waiting:0})
+  await assert.rejects(q.run('key', () => { throw Error('test') }), /test/)
+  assert.equal(await q.run('key', () => 2), 2)
+})
+test('dispatch skips expired entries even when timer callbacks have not run', async () => {
+  let clock = 0
+  const q = makeQueue(errors, 1, 3, 30000, () => clock)
+  const first = q.run('a', () => 1)
+  const expired = q.run('b', () => assert.fail('expired task ran'))
+  clock = 100
+  const live = q.run('c', () => 3)
+  clock = 30000
+  await assert.rejects(expired, TooManyCompileRequestsError)
+  assert.deepEqual(await Promise.all([first, live]), [1, 3])
+})
