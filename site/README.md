@@ -31,6 +31,15 @@ npx --yes wrangler@4.173.1 pages dev dist --ip 127.0.0.1 --port 8731
 
 ## 看验证结果
 
+生成最近 28 个 UTC 日的私有中文报表。在 site 目录运行，使用当前已登录的 Wrangler。默认显示正式数据，文件放到仓库外的非公开目录，不可放入 dist。旧版本升级时先分别加载最新 analytics/schema.sql 和 analytics/waitlist.sql，保留原有数据。账号库还需 analytics/accounts.sql。
+
+```sh
+npm run funnel -- --out "$PWD/../../PaperHarbor-dashboard.html"
+npm run funnel -- --out "$PWD/../../PaperHarbor-QA.html" --test
+```
+
+报表仅从 D1 提取分组汇总，真实付款需另行在 Stripe 核对。参见[推广和指标说明](../docs/first-users.zh-CN.md)。
+
 登录 Cloudflare 账户，在 D1 的 `paperharbor-waitlist` 看名单，`paperharbor-events` 看事件。也可以在已登录 Wrangler 的终端执行下列**只读汇总**。不要把邮箱导出到仓库、公开工单或分析工具。
 
 ```sh

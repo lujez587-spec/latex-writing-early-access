@@ -22,6 +22,8 @@
 
 ## 现在做什么
 
+先看[首批用户推广、写作漏斗和付费验证](docs/first-users.zh-CN.md)。当前主打无须上传稿件，先在本机预览 PDF，注册后原地编辑。团队托管仍在收集意向。
+
 1. 在 site 目录用 `npm run accounts` 查看编辑器账号数，用 `npm run signups` 看托管候补。编辑器账号不自动加入候补。登录 Cloudflare，在 D1 的 `paperharbor-waitlist` 中打开 `requests`，按 `live` 和 `waitlist` 筛选。访客邮箱只用于已说明的联系目的。用 `paperharbor-events` 查事件，Web Analytics 查流量。不要把名单或密钥放进 Git。
 2. 门 A 要求 30–50 位有效候补或一笔已核实的真实外部付款。测试提交、重复注册、咨询和点击单列。未达标就复盘搜索词、渠道和目标人群。达标后再评估服务器、邀请内测。私有部署可独立访谈 3–5 家机构，先核实需求。
 3. 激活率达到 20% 且用户主动询问付费后，再接入正式收费。当前未租 VPS，未建设计费系统、移动应用或 Kubernetes 集群。
