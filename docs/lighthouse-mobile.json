@@ -1,0 +1,93 @@
+[
+  {
+    "run": "1",
+    "time": "2026-12-15T08:21:25.675Z",
+    "url": "https://latex-writing-early-access.pages.dev/",
+    "version": "12.8.2",
+    "formFactor": "mobile",
+    "performance": 97,
+    "seo": 100,
+    "accessibility": 100,
+    "lcpMs": 1930,
+    "cls": 0.0541,
+    "externalIllustration": true
+  },
+  {
+    "run": "2",
+    "time": "2026-12-15T08:21:43.432Z",
+    "url": "https://latex-writing-early-access.pages.dev/",
+    "version": "12.8.2",
+    "formFactor": "mobile",
+    "performance": 98,
+    "seo": 100,
+    "accessibility": 100,
+    "lcpMs": 1803,
+    "cls": 0.0568,
+    "externalIllustration": true
+  },
+  {
+    "run": "3",
+    "time": "2026-12-15T08:22:05.851Z",
+    "url": "https://latex-writing-early-access.pages.dev/",
+    "version": "12.8.2",
+    "formFactor": "mobile",
+    "performance": 73,
+    "seo": 100,
+    "accessibility": 100,
+    "lcpMs": 4749,
+    "cls": 0.0562,
+    "externalIllustration": true
+  },
+  {
+    "run": "4",
+    "time": "2026-12-15T08:27:00.032Z",
+    "url": "https://latex-writing-early-access.pages.dev/",
+    "version": "12.8.2",
+    "formFactor": "mobile",
+    "performance": 57,
+    "seo": 100,
+    "accessibility": 100,
+    "lcpMs": 7973,
+    "cls": 0.0583,
+    "externalIllustration": false
+  },
+  {
+    "run": "5",
+    "time": "2026-12-15T08:27:23.963Z",
+    "url": "https://latex-writing-early-access.pages.dev/",
+    "version": "12.8.2",
+    "formFactor": "mobile",
+    "performance": 77,
+    "seo": 100,
+    "accessibility": 100,
+    "lcpMs": 4043,
+    "cls": 0,
+    "externalIllustration": false
+  },
+  {
+    "run": "6",
+    "time": "2026-12-15T08:28:48.963Z",
+    "url": "https://latex-writing-early-access.pages.dev/",
+    "version": "12.8.2",
+    "formFactor": "mobile",
+    "performance": 74,
+    "seo": 100,
+    "accessibility": 100,
+    "lcpMs": 2804,
+    "cls": 0.0584,
+    "externalIllustration": false
+  },
+  {
+    "run": "7",
+    "time": "2026-12-15T08:31:55.122Z",
+    "url": "https://latex-writing-early-access.pages.dev/overleaf-alternatives/",
+    "version": "12.8.2",
+    "formFactor": "mobile",
+    "performance": 21,
+    "seo": 100,
+    "accessibility": 100,
+    "lcpMs": 6437,
+    "cls": 0.4078,
+    "externalIllustration": false
+  }
+]

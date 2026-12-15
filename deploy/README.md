@@ -32,7 +32,7 @@
 | `./tests/edge.sh` | 通过 | Caddy 临时本地 CA 经 curl 校验，边缘探针 200，内部路径 404。未连接编辑器 |
 | `./tests/tex.sh` | 通过 | ARM64 独立容器、非 root、断网、无 Docker Socket，latexmk 生成示例 PDF |
 | `./tests/s3.sh` | 通过，3 个合成文件 | 隔离 MinIO 与 Restic 用 Docker 原生临时卷存取合成项目、模拟配置和模拟压缩归档，执行 check、restore --verify 和逐文件比较。该测试不运行 MongoDB |
-| `./tests/upstream.sh` | 源码校验通过 | 按 v6.3.4 原始源码应用补丁，三个文件通过 node --check。镜像整栈运行另验 |
+| `./tests/upstream.sh` | 源码校验通过 | 按 v6.3.4 原始源码应用补丁，三个文件通过 node --check。整栈实测见下文 |
 
 ## 2026-12-15 整栈复验记录
 
