@@ -11,6 +11,6 @@
     "signups": "npx --yes wrangler@4.173.1 d1 execute paperharbor-waitlist --remote --command=\"SELECT cohort, kind, plan, count(*) AS requests FROM requests GROUP BY cohort, kind, plan ORDER BY cohort, kind, plan\""
   },
   "engines": {
-    "node": ">=22.9"
+    "node": ">=22.13"
   }
 }

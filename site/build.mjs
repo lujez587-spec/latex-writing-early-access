@@ -3,6 +3,8 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 const src = new URL('./src/', import.meta.url);
 const dist = new URL('./dist/', import.meta.url);
 const articlePath = 'overleaf-alternatives/';
+// Small enough to send in the document, avoiding a render-blocking round trip.
+const styles = await readFile(new URL('assets/site.css', src), 'utf8');
 
 const faqs = [
   {
@@ -174,6 +176,7 @@ async function page(filename, prefix, pageUrl, values = {}) {
   const template = await readFile(new URL(filename, src), 'utf8');
   const url = escapeHtml(pageUrl ?? '');
   const tokens = {
+    SITE_STYLE: '<style>' + styles.replaceAll('url("./', 'url("' + prefix + 'assets/') + '</style>',
     HEADER: header(prefix, filename === 'article.html'),
     FOOTER: footer(filename === 'article.html' ? prefix : ''),
     PAGE_URL: url ? `<link rel="canonical" href="${url}">\n  <meta property="og:url" content="${url}">` : '',
