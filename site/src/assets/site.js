@@ -150,3 +150,160 @@ if (article && (tracker || eventsUrl)) {
   document.addEventListener('visibilitychange', captureRead);
   captureRead();
 }
+
+// Keep the header usable without JavaScript and collapse it only once enhanced.
+document.documentElement.classList.add('js');
+const menu = document.querySelector('.menu-toggle');
+const nav = document.querySelector('.site-nav');
+const toggle = (control, state = control.getAttribute('aria-expanded') !== 'true') => {
+  control.setAttribute('aria-expanded', String(state));
+};
+menu.addEventListener('click', () => toggle(menu));
+document.addEventListener('click', event => {
+  if (!menu.contains(event.target)) toggle(menu, false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
+    toggle(menu, false);
+    menu.focus();
+  }
+});
+nav.addEventListener('focusout', event => {
+  if (!nav.contains(event.relatedTarget) && event.relatedTarget !== menu) toggle(menu, false);
+});
+
+const demo = document.querySelector('.demo');
+if (demo) {
+  const files = demo.querySelectorAll('[data-sample]');
+  const modes = demo.querySelectorAll('[data-mode]');
+  const select = (buttons, current) => {
+    for (const button of buttons) button.setAttribute('aria-pressed', String(current === button));
+  };
+  for (const file of files) file.addEventListener('click', () => {
+    select(files, file);
+    for (const view of demo.querySelectorAll('[data-file]')) view.hidden = view.dataset.file !== file.dataset.sample;
+    demo.querySelector('.download-source').href = './assets/' + file.dataset.sample + '.tex';
+    demo.querySelector('.download-pdf').href = './assets/' + file.dataset.sample + '.pdf';
+  });
+  for (const mode of modes) mode.addEventListener('click', () => {
+    select(modes, mode);
+    demo.dataset.view = mode.dataset.mode;
+  });
+
+  // Copy the exact local file, preserving whitespace, escapes and blank lines.
+  for (const copy of demo.querySelectorAll('.copy-source')) copy.addEventListener('click', async () => {
+    const code = copy.closest('.source-pane').querySelector('.code');
+    const text = Array.from(code.children, line => line.textContent).join('\n') + '\n';
+    const message = copy.querySelector('span');
+    try {
+      await navigator.clipboard.writeText(text);
+      message.textContent = 'Copied';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      message.textContent = 'Selected';
+    }
+    setTimeout(() => { message.textContent = 'Copy'; }, 2400);
+  });
+
+  const expand = demo.querySelector('.expand');
+  const modal = document.createElement('dialog');
+  modal.setAttribute('aria-label', 'Expanded LaTeX sample');
+  document.body.append(modal);
+  const home = demo.parentElement;
+  const originalIcon = expand.innerHTML;
+  expand.addEventListener('click', () => {
+    if (modal.open) return modal.close();
+    home.style.minHeight = home.offsetHeight + 'px';
+    modal.append(demo);
+    toggle(expand, true);
+    expand.setAttribute('aria-label', 'Close expanded sample');
+    expand.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5L19 19M5 19L19 5"/></svg>';
+    modal.showModal();
+    expand.focus({ preventScroll: true });
+  });
+  modal.addEventListener('click', event => { if (event.target === modal) modal.close(); });
+  modal.addEventListener('close', () => {
+    home.append(demo);
+    home.style.minHeight = '';
+    toggle(expand, false);
+    expand.setAttribute('aria-label', 'Expand sample');
+    expand.innerHTML = originalIcon;
+    expand.focus({ preventScroll: true });
+  });
+
+  const filter = document.querySelector('.feature-select');
+  const chooseFeature = () => {
+    const choice = filter.querySelector('select').value;
+    document.querySelectorAll('.plan-comparison tbody tr').forEach(row => {
+      row.classList.toggle('other-feature', choice !== 'All features' && row.querySelector('th').textContent !== choice);
+    });
+  };
+  filter.hidden = false;
+  filter.addEventListener('change', chooseFeature);
+  chooseFeature();
+
+  const pricingSwitch = document.querySelector('.plan-switch');
+  const categories = pricingSwitch.querySelectorAll('button');
+  pricingSwitch.hidden = false;
+  categories.forEach((button, index) => button.addEventListener('click', () => {
+    select(categories, button);
+    document.querySelector('.plans').classList.toggle('your-server', index === 1);
+  }));
+
+  const options = document.querySelectorAll('.hosting-options details');
+  const captions = ['Your lab’s server', 'Managed by PaperHarbor', 'Dedicated installation'];
+  options.forEach((option, index) => option.addEventListener('toggle', () => {
+    if (!option.open) return;
+    document.querySelector('.drawing').dataset.host = index;
+    document.getElementById('host-label').textContent = captions[index];
+  }));
+}
+
+if (article) {
+  const toc = document.querySelector('.toc-toggle');
+  const anchors = [...document.querySelectorAll('#sections a')];
+  const sections = anchors.map(link => document.querySelector(link.hash));
+  toc.addEventListener('click', () => toggle(toc));
+  anchors.forEach(link => link.addEventListener('click', () => toggle(toc, false)));
+  let current = -1;
+  function markSection() {
+    let index = 0;
+    sections.forEach((section, i) => {
+      if (section.getBoundingClientRect().top < innerHeight * .3) index = i;
+    });
+    if (index === current) return;
+    current = index;
+    anchors.forEach((link, i) => i === index ? link.setAttribute('aria-current', 'location') : link.removeAttribute('aria-current'));
+  }
+  window.addEventListener('scroll', markSection, { passive: true });
+  window.addEventListener('resize', markSection);
+  markSection();
+
+  // A temporary reading aid. Checklist state stays on this page.
+  const progress = document.querySelector('.check-progress');
+  const items = [...article.querySelectorAll('.test-list li')].map((item, i) => {
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.id = 'review-' + i;
+    const text = document.createElement('label');
+    text.htmlFor = checkbox.id;
+    text.append(...item.childNodes);
+    item.append(checkbox, text);
+    return checkbox;
+  });
+  function report() {
+    const done = items.filter(item => item.checked).length;
+    progress.querySelector('progress').value = done;
+    progress.querySelector('span').textContent = done + ' of ' + items.length + ' checked';
+  }
+  items.forEach(item => item.addEventListener('change', report));
+  progress.querySelector('button').addEventListener('click', () => {
+    items.forEach(item => { item.checked = false; });
+    report();
+  });
+  progress.hidden = false;
+}

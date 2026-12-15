@@ -1,0 +1,35 @@
+\documentclass{article}
+\usepackage{tikz}
+
+\title{Waves in a Shallow Harbor}
+\author{Coastal Dynamics Notes}
+\date{}
+\begin{document}
+\maketitle
+
+\section{Wave motion}
+A surface wave travels across a channel.
+At a fixed point, the water level varies
+with time as
+\[
+  h(t) = A \sin(\omega t + \phi).
+\]
+
+\begin{figure}[h]
+  \centering
+  \begin{tikzpicture}[x=1.45cm,y=1.3cm]
+    \draw[gray!30] (0,-1) grid (6,1);
+    \draw[gray] (0,-1.2) rectangle (6,1.2);
+    \foreach \x in {0,...,6}
+      \node[below] at (\x,-1.2) {\small $\x$};
+    \foreach \y in {-1,0,1}
+      \node[left] at (0,\y) {\small $\y$};
+    \draw[blue,thick,domain=0:6,samples=121]
+      plot (\x,{sin(120*\x)});
+    \draw[teal,thick,domain=0:6,samples=121]
+      plot (\x,{0.6*sin(120*\x+60)});
+  \end{tikzpicture}
+  \caption{Two waves with different amplitudes and phases.}
+\end{figure}
+
+\end{document}

@@ -9,11 +9,11 @@
   <meta property="og:description" content="Compare self-hosted LaTeX editors, Git bridge options, and hosted services for research teams.">
   <meta property="og:type" content="article">
   {{PAGE_URL}}
-  <meta name="theme-color" content="#fcf8ef">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="preload" as="image" href="../assets/coast.svg" fetchpriority="high">
   <link rel="icon" href="../assets/mark.svg" type="image/svg+xml">
-  <link rel="preload" href="../assets/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="../assets/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="../assets/work-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   {{SITE_STYLE}}
   <script defer src="../assets/site.js"></script>
   {{UMAMI_SCRIPT}}
@@ -24,23 +24,23 @@
   <main id="main">
     <header class="article-hero">
       <div class="wrap">
-        <p class="eyebrow">Research software guide</p>
-        <h1>Open-source Overleaf Alternatives <em>in 2026 (Self-Hosted)</em></h1>
+        <p class="eyebrow"><a href="../">PaperHarbor</a> <span aria-hidden="true">/</span> Research software guide</p>
+        <h1>Open-source Overleaf alternatives <span>to self-host in 2026</span></h1>
         <p class="lead">How to choose a collaborative LaTeX editor, what Git bridges actually add, and what to check before moving your lab.</p>
-        <p class="article-date">Documentation reviewed <time datetime="2026-12-15">December 15, 2026</time></p>
+        <p class="article-date">Documentation reviewed on <time datetime="2026-12-15">December 15, 2026</time></p>
       </div>
     </header>
     <div class="wrap article-grid">
       <aside class="contents">
         <nav aria-label="On this page">
-          <p class="eyebrow">On this page</p>
+          <button class="toc-toggle" type="button" aria-controls="sections" aria-expanded="false">On this page</button><strong>On this page</strong><div id="sections">
           <a href="#shortlist">Shortlist</a>
           <a href="#ayakaleaf">Ayakaleaf Pro</a>
           <a href="#overleaf-ce">Overleaf Community Edition</a>
           <a href="#aldine">Aldine</a>
           <a href="#git-bridges">Three Git bridges</a>
           <a href="#hosted">Hosted options</a>
-          <a href="#evaluation">Migration checklist</a>
+          <a href="#evaluation">Migration checklist</a></div>
         </nav>
       </aside>
       <article class="article-body" data-article>
@@ -99,6 +99,7 @@
 
         <section id="evaluation">
           <h2>Test one real paper before migrating</h2>
+          <div class="check-progress" hidden><span aria-live="polite">0 of 4 checked</span><progress max="4" value="0" aria-label="Migration checklist progress"></progress><button type="button">Reset</button></div>
           <ol class="test-list">
             <li><strong>Match the existing build.</strong> Import a representative ZIP and record its root file, engine, fonts, bibliography, and journal class. Compile, then compare the output with your current PDF.</li>
             <li><strong>Test the editing workflow.</strong> Ask two people to edit the same project, then try suggested edits, comments, and restoring an earlier version. If you rely on Git, try an edit from a local clone while another person works in the browser.</li>
