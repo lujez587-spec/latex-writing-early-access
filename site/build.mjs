@@ -174,7 +174,13 @@ function footer(prefix) {
 async function demoMarkup() {
   const examples = ['waves','tides','depth'];
   const pages = await Promise.all(examples.map(async (file, i) => {
-    const source = await readFile(new URL('assets/' + file + '.tex', src), 'utf8');
+    const [source, png] = await Promise.all([
+      readFile(new URL('assets/' + file + '.tex', src), 'utf8'),
+      readFile(new URL('assets/' + file + '-page.png', src)),
+    ]);
+    // Reserve the actual page size from PNG IHDR. Only the visible sample is on the critical path.
+    const size = `width="${png.readUInt32BE(16)}" height="${png.readUInt32BE(20)}"`;
+    const loading = i ? 'loading="lazy" decoding="async"' : 'loading="eager" fetchpriority="high"';
     const lines = source.trimEnd().split('\n').map(line => {
       const html = escapeHtml(line).replace(/(\\[a-z]+)|(\{[^{}]*?\})/gi, (match, cmd) =>
         cmd ? '<span>' + cmd + '</span>' : '<i>' + match + '</i>');
@@ -187,7 +193,7 @@ async function demoMarkup() {
       </div>
       <div class="output-pane">
         <div class="pane-label">PDF preview <span>1 / 1</span></div>
-        <div class="sheet" tabindex="0"><img loading="lazy" decoding="async" width="980" height="1387" src="./assets/${file}-page.png" alt="First page of the sample PDF"></div>
+        <div class="sheet" tabindex="0"><img ${loading} ${size} src="./assets/${file}-page.png" alt="First page of the sample PDF"></div>
       </div>
     </div>`;
   }));
