@@ -1,3 +1,4 @@
+import {buildWriter} from './writer/build.mjs';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 
 const src = new URL('./src/', import.meta.url);
@@ -9,7 +10,7 @@ const styles = await readFile(new URL('assets/site.css', src), 'utf8');
 const faqs = [
   {
     question: 'Can I use PaperHarbor today?',
-    answer: 'The editor is still in development. You can review our open-source deployment kit on GitHub. It is undergoing isolated tests before we invite teams.',
+    answer: 'Yes. Preview a paper, then create a free account to write LaTeX and download a PDF. Your drafts stay in this browser. Cloud sync and shared editing are on the hosting waitlist.',
   },
   {
     question: 'Will self-hosting stay free?',
@@ -25,11 +26,11 @@ const faqs = [
   },
   {
     question: 'Where would my data be stored?',
-    answer: 'Self-hosted projects would be stored on infrastructure you manage. We have yet to confirm locations for managed hosting. The proposed Private edition would use a dedicated database, with deployment location and backup arrangements to be agreed with each organization.',
+    answer: 'The free editor compiles and saves papers in your current browser. Download your source before clearing site data or switching devices. Your account stores an email address and a password verifier on Cloudflare. Self-hosted projects would stay on your own infrastructure.',
   },
   {
-    question: 'How much will PaperHarbor cost?',
-    answer: 'The current estimates are free software for self-hosting, a free managed plan, $6–8 per month for Solo, $12 per person per month for Team, and €500–1,500 per year for Private. Plans and prices are provisional.',
+    question: 'How much does PaperHarbor cost?',
+    answer: 'The browser editor is free. For team hosting, the current estimates are free software for self-hosting, a free managed plan, $6–8 per month for Solo, $12 per person per month for Team, and €500–1,500 per year for Private. Plans and prices are provisional.',
   },
   {
     question: 'How is this related to Overleaf Server Pro?',
@@ -110,14 +111,11 @@ function faqSchema() {
   return `<script type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script>`;
 }
 
-function primaryCta(isArticle, nav = false) {
-  const destination = (isArticle ? '../' : '') + (form ? '#waitlist' : '#pricing');
-  const attr = form ? '' : ` data-pricing-nav="${nav ? 'header' : 'hero'}"`;
-  return `<a class="button${nav ? ' header-cta' : ''}" href="${destination}"${attr}>${form ? 'Join the waitlist' : 'Explore plans'} <span aria-hidden="true">→</span></a>`;
+function primaryCta(nav = false) {
+  return `<a data-write class="button${nav ? ' header-cta' : ''}" href="/write/">Start Writing <span aria-hidden="true">→</span></a>`;
 }
 
 const repository = 'https://github.com/lujez587-spec/latex-writing-early-access';
-const gitMark = '<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .8a11.4 11.4 0 0 0-3.61 22.22c.57.11.78-.24.78-.55v-2.13c-3.17.69-3.84-1.35-3.84-1.35-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.14.08 1.75 1.18 1.75 1.18 1.02 1.75 2.68 1.25 3.34.96.11-.74.4-1.25.73-1.53-2.53-.29-5.19-1.27-5.19-5.64 0-1.25.45-2.27 1.18-3.07-.13-.29-.52-1.45.1-3.02 0 0 .96-.31 3.14 1.17a10.81 10.81 0 0 1 5.72 0c2.18-1.48 3.13-1.17 3.13-1.17.63 1.57.24 2.73.12 3.02.73.8 1.17 1.82 1.17 3.07 0 4.38-2.67 5.35-5.21 5.63.41.36.78 1.05.78 2.12v3.13c0 .31.2.66.78.55A11.4 11.4 0 0 0 12 .8Z"/></svg>';
 function brand(prefix) {
   return `<a class="brand" href="${prefix}" aria-label="PaperHarbor home"><img src="${prefix}assets/mark.svg" width="39" height="36" alt="">PaperHarbor</a>`;
 }
@@ -135,9 +133,9 @@ function header(prefix, isArticle) {
         <a href="${home}#pricing" data-pricing-nav="header">Pricing</a>
         <a href="${article}"${isArticle ? ' aria-current="page"' : ''}>2026 guide</a>
         <a href="${home}#faq">FAQ</a>
-        <a href="${repository}" class="git-link">${gitMark} GitHub</a>
+        <a href="/write/?login=1" class="git-link" data-write>Log in</a>
       </nav>
-      ${primaryCta(isArticle, true)}
+      ${primaryCta(true)}
     </div>
   </header>`;
 }
@@ -146,9 +144,10 @@ function footer(prefix) {
   return `<footer class="site-footer">
     <div class="wrap">
       <div class="footer-main">
-        <div class="footer-brand">${brand(prefix || './')}<p>Collaborative LaTeX writing, powered by the open-source community.</p></div>
+        <div class="footer-brand">${brand(prefix || './')}<p>LaTeX writing, powered by the open-source community.</p></div>
         <nav aria-label="PaperHarbor">
           <strong>PaperHarbor</strong>
+          <a href="/write/" data-write>Start Writing</a>
           <a href="${prefix}#approach">Hosting options</a>
           <a href="${prefix}#pricing" data-pricing-nav="footer">Proposed pricing</a>
           ${form ? `<a href="${prefix}#waitlist">Join the waitlist</a>` : ''}
@@ -171,39 +170,11 @@ function footer(prefix) {
   </footer>`;
 }
 
-// All examples are static, reviewed source files. No user input is compiled.
-function wavePlot() {
-  function plot(phase, height) {
-    return Array.from({ length: 121 }, (_, i) =>
-      (i ? 'L' : 'M') + (20 + 2.5 * i) + ',' + (59 - height * Math.sin(Math.PI * (i / 30 + phase))).toFixed(1)
-    ).join('');
-  }
-  return `<svg class="plot" role="img" aria-label="Two sinusoidal waves across six time units" viewBox="0 0 337 133">
-    <path d="M20 14H320M20 59H320M20 104H320M70 5V113M120 5V113M170 5V113M220 5V113M270 5V113" stroke="#d0d7e4"/>
-    <path d="M20 5H320V113H20Z" fill="none" stroke="#566679"/>
-    <g font-family="Times New Roman,serif" font-size="11" text-anchor="middle">
-      <text x="9" y="18">1</text><text x="9" y="62">0</text><text x="9" y="107">−1</text>
-      ${Array.from({ length: 7 }, (_, i) => `<text x="${20 + i*50}" y="127">${i}</text>`).join('')}
-    </g>
-    <path d="${plot(0, 45)}" fill="none" stroke="#1d5ae6" stroke-width="2.6"/>
-    <path d="${plot(1 / 3, 27)}" fill="none" stroke="#009588" stroke-width="2.6"/>
-  </svg><div class="paper-caption">Figure 1. Two waves with different amplitudes and phases.</div>`;
-}
-
+// The home gallery uses an image of each actual downloadable PDF.
 async function demoMarkup() {
-  const examples = [
-    ['waves', 'Wave motion', 'A surface wave travels across a channel. At a fixed point, the water level varies with time as',
-      '<i>h</i>(<i>t</i>) = <i>A</i> sin(<i>ωt</i> + <i>φ</i>).', wavePlot()],
-    ['tides', 'Tide heights', 'These illustrative readings describe one tidal cycle. The tidal range is the difference between high and low water.',
-      '<i>R</i> = <i>h</i><sub>max</sub> − <i>h</i><sub>min</sub> = 1.8 m',
-      '<table><thead><tr><th>Time</th><th>Height (m)</th><th>Stage</th></tr></thead><tbody><tr><td>06:00</td><td>0.3</td><td>Low</td></tr><tr><td>09:00</td><td>1.2</td><td>Rising</td></tr><tr><td>12:00</td><td>2.1</td><td>High</td></tr><tr><td>15:00</td><td>1.2</td><td>Falling</td></tr><tr><td>18:00</td><td>0.3</td><td>Low</td></tr></tbody></table><div class="paper-caption">Table 1. Sample water levels at three-hour intervals.</div>'],
-    ['depth', 'Echo sounding', 'A pulse travels from a ship to the sea floor and back again. For sound speed <i>c</i> and return time <i>t</i>, the depth is',
-      '<i>d</i> = <span class="frac"><i>c t</i><span>2</span></span>.',
-      '<b>2 &nbsp; Worked example</b><p>Assume a constant sound speed and a round-trip travel time of 40 milliseconds.</p><div class="math"><i>c</i> = 1500 m/s<br><i>t</i> = 0.040 s<br><i>d</i> = <span class="frac"><span>1500 × 0.040</span><span>2</span></span> = 30 m.</div>'],
-  ];
-  const pages = await Promise.all(examples.map(async ([file, section, body, equation, detail], i) => {
+  const examples = ['waves','tides','depth'];
+  const pages = await Promise.all(examples.map(async (file, i) => {
     const source = await readFile(new URL('assets/' + file + '.tex', src), 'utf8');
-    const title = source.match(/\\title\{([^}]+)\}/)[1];
     const lines = source.trimEnd().split('\n').map(line => {
       const html = escapeHtml(line).replace(/(\\[a-z]+)|(\{[^{}]*?\})/gi, (match, cmd) =>
         cmd ? '<span>' + cmd + '</span>' : '<i>' + match + '</i>');
@@ -215,19 +186,16 @@ async function demoMarkup() {
         <div tabindex="0" role="region" aria-label="${file}.tex example source" class="code">${lines.join('')}</div>
       </div>
       <div class="output-pane">
-        <div class="pane-label">Typeset preview <span>1 / 1</span></div>
-        <div class="sheet" aria-label="Illustration of the typeset document">
-          <div class="paper-title">${escapeHtml(title)}</div>
-          <div class="paper-author">Coastal Dynamics Notes</div>
-          <b>1 &nbsp; ${section}</b><p>${body}</p><div class="math">${equation}</div>${detail}
-        </div>
+        <div class="pane-label">PDF preview <span>1 / 1</span></div>
+        <div class="sheet" tabindex="0"><img loading="lazy" decoding="async" width="980" height="1387" src="./assets/${file}-page.png" alt="First page of the sample PDF"></div>
       </div>
     </div>`;
   }));
   return `<figure class="demo" aria-label="Interactive LaTeX examples" data-view="preview">
     <div class="demo-head">
       <img src="./assets/mark.svg" width="24" height="22" alt="">
-      <strong>Coastal Dynamics</strong><span class="sample-note">Sample project</span>
+      <strong>Template preview</strong><span class="sample-note">Read only</span>
+      <a data-write href="/write/?template=waves" class="use-template">Use template <span aria-hidden="true">→</span></a>
       <a href="./assets/waves.tex" class="download-source" download aria-label="Download .tex source for the current sample">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3V15M7 10L12 15 17 10M4 15V20H20V15"/></svg><span><span class="download-word">Download </span>.tex</span></a>
       <a href="./assets/waves.pdf" class="download-source download-pdf" download aria-label="Download the compiled PDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3V15M7 10L12 15 17 10M4 15V20H20V15"/></svg><span>PDF</span></a>
@@ -236,12 +204,12 @@ async function demoMarkup() {
     <div class="demo-body">
       <div class="file-list" role="group" aria-label="Choose a LaTeX sample">
         <span>Examples</span>
-        ${examples.map(([file], i) => `<button type="button" data-sample="${file}" aria-pressed="${!i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3H14L19 8V21H5ZM14 3V8H19M9 12H15M9 16H14"/></svg>${file}.tex</button>`).join('')}
+        ${examples.map((file, i) => `<button type="button" data-sample="${file}" aria-pressed="${!i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3H14L19 8V21H5ZM14 3V8H19M9 12H15M9 16H14"/></svg>${file}.tex</button>`).join('')}
       </div>
       <div class="pane-switch" role="group" aria-label="Viewing mode"><button type="button" data-mode="source" aria-pressed="false">Source</button><button type="button" data-mode="preview" aria-pressed="true">Preview</button></div>
       ${pages.join('')}
     </div>
-    <figcaption>Illustrative preview. Download the source and its compiled PDF to compare them side by side.</figcaption>
+    <figcaption>Choose a sample, then select “Use template” to open your own copy.</figcaption>
   </figure>`;
 }
 
@@ -277,8 +245,8 @@ async function page(filename, prefix, pageUrl, values = {}) {
     FOOTER: footer(filename === 'article.html' ? prefix : ''),
     PAGE_URL: url ? `<link rel="canonical" href="${url}">\n  <meta property="og:url" content="${url}">` : '',
     UMAMI_SCRIPT: [verification, metrics, analytics].filter(Boolean).join('\n  '),
-    WAITLIST_CTA: primaryCta(filename === 'article.html'),
-    ARTICLE_INVITE: form ? 'Tell us which plan fits your lab and get an update when testing opens.' : 'Compare proposed managed and self-hosted plans for your lab.',
+    WRITER_CTA: primaryCta(),
+    ARTICLE_INVITE: 'Try a template or bring your own .tex file. Compile and save in your browser for free.',
     ...values,
   };
   return template.replace(/{{([A-Z_]+)}}/g, (placeholder, name) => {
@@ -317,7 +285,7 @@ const home = await page('index.html', './', homeUrl, {
   PRIVATE_CTA: planCta('private', 'Contact our team'),
   PAYMENT_STATUS: `<p class="payment-status">${offer} ${form ? '' : 'The waitlist and private inquiries are closed.'}</p>`,
   WAITLIST_INTRO: form
-    ? 'Choose a plan to hear when testing opens, or select Private to discuss deployment at your lab. No manuscript or payment details needed.'
+    ? 'Get an email when shared editing opens. For help running PaperHarbor at your lab, choose Private.'
     : 'Sign-ups are closed. You can compare the proposed plans above.',
   WAITLIST_ACTION: form ? `action="${escapeHtml(form)}"` : '',
   WAITLIST_DISABLED: form ? '' : 'disabled',
@@ -332,7 +300,7 @@ const article = await page('article.html', '../', articleUrl);
 
 await mkdir(new URL(articlePath, dist), { recursive: true });
 await Promise.all([
-  metrics || nativeList ? writeFile(new URL('_routes.json', dist), JSON.stringify({ version: 1, include: [metrics && '/api/event', nativeList && '/api/waitlist'].filter(Boolean), exclude: [] })) : rm(new URL('_routes.json', dist), { force: true }),
+  writeFile(new URL('_routes.json', dist), JSON.stringify({ version: 1, include: ['/api/account', metrics && '/api/event', nativeList && '/api/waitlist'].filter(Boolean), exclude: [] })),
   cp(new URL('assets/', src), new URL('assets/', dist), { recursive: true }),
   writeFile(new URL('index.html', dist), home),
   writeFile(new URL(`${articlePath}index.html`, dist), article),
@@ -341,7 +309,8 @@ await Promise.all([
     ? writeFile(new URL('sitemap.xml', dist), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${escapeHtml(homeUrl)}</loc></url><url><loc>${escapeHtml(articleUrl)}</loc></url></urlset>\n`)
     : rm(new URL('sitemap.xml', dist), { force: true }),
 ]);
-console.log('Built PaperHarbor home and guide in dist/.');
+await buildWriter();
+console.log('Built PaperHarbor home, guide and browser editor.');
 console.log(`Waitlist: ${form ? 'configured' : 'disabled'}. Cloudflare events: ${!!metrics}. Umami: ${!!analytics}. Checkout links: ${checkouts.length}.`);
 if (process.argv.includes('--pages')) {
   const db = process.env.METRICS_DB_ID;

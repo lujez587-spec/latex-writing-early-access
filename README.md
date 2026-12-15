@@ -1,8 +1,8 @@
 # PaperHarbor · 你写论文，我管服务器
 
-[访问首页](https://latex-writing-early-access.pages.dev/) · [阅读 2026 自托管对比](https://latex-writing-early-access.pages.dev/overleaf-alternatives/) · [审查与验收](docs/status.zh-CN.md)
+[开始写作](https://latex-writing-early-access.pages.dev/write/) · [访问首页](https://latex-writing-early-access.pages.dev/) · [阅读 2026 自托管对比](https://latex-writing-early-access.pages.dev/overleaf-alternatives/) · [审查与验收](docs/status.zh-CN.md)
 
-**当前处于阶段 0，欢迎报名。** PaperHarbor 是暂用名。网站提供三个可下载的示例、真实的本地编译 PDF 和候补入口。在线编辑器仅在一次性虚拟机中验证过，尚未对公众开放。这里与 Overleaf 或 Ayakaleaf 没有隶属关系。
+**处于阶段 0，个人写作已开放，团队托管接受候补。** 使用 [浏览器编辑器](docs/browser-writer.zh-CN.md) 免费写 LaTeX。先预览空白稿、模板或自己的文件，点 Open in editor 后注册或登录，马上在原稿上继续写作。编译与草稿只在当前浏览器，换设备前请下载源码。未提供云同步、协作或密码找回。PaperHarbor 与 Overleaf 和 Ayakaleaf 没有隶属关系。
 
 ## 为什么做
 
@@ -14,7 +14,7 @@
 
 | 时间 | 看什么 | 能回答什么 |
 | --- | --- | --- |
-| 前 5 分钟 | 打开公开首页，切换示例，下载源码和 PDF，对比五档价格 | 目标用户是谁，目前能做什么 |
+| 前 5 分钟 | 在浏览器里改一个标题，下载并打开自己的 PDF | 目标用户是谁，目前能做什么 |
 | 5–10 分钟 | [验证计划](docs/validation-plan.zh-CN.md) | 什么时候继续投入，什么算激活或付款 |
 | 10–15 分钟 | [网站与数据说明](site/README.md) | 名单、私有部署咨询、点击次数在哪里看 |
 | 15–20 分钟 | [审查与验收](docs/status.zh-CN.md) | 哪些结果有实测支持，还有哪些风险 |
@@ -22,17 +22,17 @@
 
 ## 现在做什么
 
-1. 观察网站的真实注册。登录 Cloudflare，在 D1 的 `paperharbor-waitlist` 中打开 `requests`，按 `live` 和 `waitlist` 筛选。访客邮箱只用于已说明的联系目的。用 `paperharbor-events` 查事件，Web Analytics 查流量。不要把名单或密钥放进 Git。
+1. 在 site 目录用 `npm run accounts` 查看编辑器账号数，用 `npm run signups` 看托管候补。编辑器账号不自动加入候补。登录 Cloudflare，在 D1 的 `paperharbor-waitlist` 中打开 `requests`，按 `live` 和 `waitlist` 筛选。访客邮箱只用于已说明的联系目的。用 `paperharbor-events` 查事件，Web Analytics 查流量。不要把名单或密钥放进 Git。
 2. 门 A 要求 30–50 位有效候补或一笔已核实的真实外部付款。测试提交、重复注册、咨询和点击单列。未达标就复盘搜索词、渠道和目标人群。达标后再评估服务器、邀请内测。私有部署可独立访谈 3–5 家机构，先核实需求。
 3. 激活率达到 20% 且用户主动询问付费后，再接入正式收费。当前未租 VPS，未建设计费系统、移动应用或 Kubernetes 集群。
 
 ## 本地看网站
 
-使用 Node.js 22.13+ 和 Python 3。在仓库根目录执行以下三条命令。静态预览不含云端写入功能。
+使用 Node.js 22.18+ 和 Python 3。在仓库根目录执行以下三条命令。静态预览不含云端写入与账号接口。若要完整试写，请看[本地开发说明](site/README.md)。
 
 ```sh
 cd site
-npm test && npm run build
+npm ci && npm test && npm run build
 python3 -m http.server 8315 --bind 127.0.0.1 --directory dist
 ```
 

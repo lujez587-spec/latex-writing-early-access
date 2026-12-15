@@ -1,0 +1,42 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+
+\title{The Rhythm of the Tides}
+\author{Alex Rivera}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A tide gauge can tell us how a harbor
+changes over the course of a day.
+We use five observations to estimate
+the range of a single tidal cycle.
+\end{abstract}
+
+\section{Observations}
+At sunrise, the water barely covered
+the lowest step of the pier. By noon,
+the sea had risen almost two meters.
+
+\begin{center}
+\begin{tabular}{lrrrrr}
+\hline
+Time & 06:00 & 09:00 & 12:00 & 15:00 & 18:00 \\
+Height (m) & 0.3 & 1.2 & 2.1 & 1.2 & 0.3 \\
+\hline
+\end{tabular}
+\end{center}
+
+\section{Results}
+We subtract the lowest reading from
+the highest to find the tidal range:
+\[
+R = h_{\max} - h_{\min} = 1.8\,\mathrm{m}.
+\]
+The next step is to compare this cycle
+with readings from a full lunar month.
+
+\end{document}

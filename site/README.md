@@ -1,18 +1,33 @@
-# PaperHarbor 落地页
+# PaperHarbor 网站与浏览器编辑器
 
-静态英文首页和[对比文章](https://latex-writing-early-access.pages.dev/overleaf-alternatives/)由 Node.js 编译，共用 FAQ 数据源生成可见问题和 JSON-LD。字体本地提供，许可文件随附。两个可选的 Cloudflare Pages Functions 处理报名和事件。
+静态英文首页和[对比文章](https://latex-writing-early-access.pages.dev/overleaf-alternatives/)由 Node.js 编译，共用 FAQ 数据源生成可见问题和 JSON-LD。字体本地提供，许可文件随附。Cloudflare Pages Functions 处理编辑器账号、候补报名和事件。
 
 ## 看页面
 
-在本目录使用 Node.js 22.13+ 和 Python 3。首次检出默认关闭表单、跟踪和付款。静态预览只检查内容与排版，没有 Functions。
+在本目录使用 Node.js 22.18+ 和 Python 3。首次检出默认关闭表单、跟踪和付款。静态预览只检查内容与排版，没有 Functions。
 
 ```sh
+npm ci
 npm test
 npm run build
 python3 -m http.server 8315 --bind 127.0.0.1 --directory dist
 ```
 
 打开[首页](http://127.0.0.1:8315/)和[文章](http://127.0.0.1:8315/overleaf-alternatives/)。单元测试使用内存 SQLite，覆盖计数、去重、名单隔离和存储失败。
+
+## 完整试写
+
+按[账号说明](ACCOUNT.md)核对绑定。安装依赖后，在本地 .env 配置 SITE_URL、CF_WAITLIST=1、CF_EVENTS=1、METRICS_DB_ID 和 WAITLIST_DB_ID。两个本地 ID 可以是不同的随机 UUID。使用两个不同的数据库绑定。本地测试不需要把账号写到线上。
+
+```sh
+npm run pages
+npx --yes wrangler@4.173.1 d1 execute paperharbor-waitlist --local --file analytics/accounts.sql
+npx --yes wrangler@4.173.1 d1 execute paperharbor-waitlist --local --file analytics/waitlist.sql
+npx --yes wrangler@4.173.1 d1 execute paperharbor-events --local --file analytics/schema.sql
+npx --yes wrangler@4.173.1 pages dev dist --ip 127.0.0.1 --port 8731
+```
+
+打开[本地试写页](http://127.0.0.1:8731/write/?qa=1)。在同一浏览器修改标题、下载 PDF、刷新页面并检查恢复结果。产品流程、文件限制与开源资源在[浏览器编辑器与体验验收](../docs/browser-writer.zh-CN.md)。首次部署到其他项目时，还需在目标名单库应用 analytics/accounts.sql。只有静态服务器时不能创建账号。运行 `npm run accounts` 查看按 UTC 日期与测试组拆分的注册人数。
 
 ## 看验证结果
 

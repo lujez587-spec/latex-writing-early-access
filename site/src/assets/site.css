@@ -89,25 +89,6 @@ h2+p{margin-top:15px}
 .output-pane{background:#e8eef6;border-left:1px solid #d9e2ee;container-type:inline-size}
 .output-pane .pane-label{background:#f6f9fd}
 .sheet{background:white;color:#0d1728;box-shadow:0 1px 4px #13285b22;margin:16px auto;width:90%;height:calc(var(--panel) - 75px);padding:6cqw 8cqw 3cqw;font:normal min(14px,3cqw)/1.26 "Times New Roman",Times,serif;overflow:auto}
-.sheet b{display:block;font-size:1.2em;line-height:1.2;margin-bottom:.5em}
-.sheet p{text-align:justify}
-.paper-title{font-size:1.72em;text-align:center;line-height:1.2}
-.paper-author,.paper-caption{text-align:center;margin:.5em auto 1.25em}
-.paper-caption{font-size:.87em;margin-bottom:0}
-.math{font-size:1.15em;text-align:center;margin:1em 0}
-.hero .sheet{padding-block:5cqw 2cqw}
-.hero [data-file="tides"] .sheet,.hero [data-file="depth"] .sheet{padding-block:4cqw 2cqw}
-.hero [data-file="tides"] .math,.hero [data-file="depth"] .math{margin:.52em 0}
-.hero [data-file="depth"] .math:last-child{margin-bottom:0}
-.hero [data-file="depth"] .paper-author{margin-bottom:.7em}
-.hero [data-file="depth"] .sheet{font-size:min(13.5px,3cqw)}
-.frac{display:inline-flex;vertical-align:middle;flex-direction:column}
-.frac>:first-child{border-bottom:1px solid}
-.plot{display:block;width:87%;max-height:127px;margin:auto}
-.sheet table{width:83%;border-block:1px solid;margin:auto;text-align:right;border-collapse:collapse}
-.sheet table thead{border-bottom:1px solid}
-.sheet :is(td,th){padding:.12em .5em}
-.sheet :is(td,th):first-child{text-align:left}
 .demo figcaption{text-align:center;font-size:13px;color:var(--muted);padding:12px 14px;border-top:1px solid var(--rule)}
 .demo .pane-switch{display:none}
 dialog{background:transparent;padding:8px;border:0;width:min(calc(100% - 36px),1480px);max-width:none;max-height:98dvh}
@@ -442,4 +423,27 @@ input:not([hidden]),select{display:block;width:100%;min-height:49px;padding:10px
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .button{transition:none}
+}
+
+/* A link into an editable copy sits next to the genuine source/PDF pair. */
+.demo .output-pane .sheet{padding:0;overscroll-behavior:contain}
+.demo .sheet img{display:block;width:148%;height:auto;margin:-30% -24% -40%;max-width:none}
+.demo-head .use-template{margin-left:auto;color:var(--ink);background:#eef6ff;min-height:34px;padding:0 13px;font-weight:650;border-radius:6px;font-size:14px;white-space:nowrap}
+.demo-head .use-template:hover{color:var(--blue);background:white}
+.demo-head .download-source{margin-left:0}
+@media(max-width:800px){
+ .demo-head img,.demo-head .sample-note{display:none}
+ .demo-head .use-template{font-size:13px;padding-inline:9px;gap:4px}
+}
+@media(max-width:620px){
+ .demo-head .download-source{display:none}
+ .demo-head strong{margin-right:auto;font-size:13px}
+ .demo-head .use-template{min-height:31px}
+ .hero .lead{max-width:98%;font-size:16px}
+ .button-row{gap:8px}
+ .button-row .button{font-size:14px;padding-inline:13px;min-height:43px}
+}
+@media(max-width:390px){
+ .button-row .button{gap:4px;padding-inline:10px}
+ .button-row svg,.demo-head .use-template span{display:none}
 }

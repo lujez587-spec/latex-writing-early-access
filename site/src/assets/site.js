@@ -7,6 +7,20 @@ const params = new URLSearchParams(location.search);
 const source = isGuide || params.get('from') === 'guide' ? 'guide' : 'homepage';
 const isTest = params.get('qa') === '1';
 
+function writerUrl(path) {
+  const target = new URL(path,location.href);
+  if(isTest) target.searchParams.set('qa','1');
+  return target.href;
+}
+document.querySelectorAll('[data-write]').forEach(a=>a.href=writerUrl(a.href));
+// Refresh the navigation after a session change, including a back/forward restoration.
+const writerLogin=document.querySelector('.git-link[data-write]');
+if(writerLogin){
+  const accountLabel=()=>fetch(writerUrl('/api/account'),{cache:'no-store'})
+    .then(response=>response.json()).then(({user})=>{writerLogin.textContent=user?'My papers':'Log in'}).catch(()=>{});
+  window.addEventListener('pageshow',accountLabel);
+}
+
 // Keep both automatic pageviews and optional custom events free of query strings.
 window.cleanAnalytics = (_type, payload) => {
   const safe = { ...payload, url: isGuide ? '/overleaf-alternatives/' : '/' };
@@ -183,6 +197,7 @@ if (demo) {
     select(files, file);
     for (const view of demo.querySelectorAll('[data-file]')) view.hidden = view.dataset.file !== file.dataset.sample;
     demo.querySelector('.download-source').href = './assets/' + file.dataset.sample + '.tex';
+    demo.querySelector('.use-template').href = writerUrl('/write/?template='+file.dataset.sample);
     demo.querySelector('.download-pdf').href = './assets/' + file.dataset.sample + '.pdf';
   });
   for (const mode of modes) mode.addEventListener('click', () => {

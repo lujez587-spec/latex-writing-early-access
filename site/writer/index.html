@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="referrer" content="no-referrer">
+  <title>Start writing | PaperHarbor LaTeX editor</title>
+  <meta name="description" content="Write and compile LaTeX in your browser with a free PaperHarbor account. Start with a blank paper, try a template or import your own file.">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/write/writer.css">
+  <script type="module" src="/write/app.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <a class="wordmark" href="/" aria-label="PaperHarbor home"><img src="/assets/mark.svg" width="36" height="33" alt=""><span>PaperHarbor</span></a>
+    <button id="back" hidden><i data-icon="chevron-left"></i> My papers</button>
+    <span class="divider" hidden id="divider"></span><strong id="paperName" hidden></strong>
+    <div class="spacer"></div>
+    <span id="saved" role="status" hidden></span>
+    <button id="recent" class="plain" hidden><i data-icon="folder-open"></i> My papers</button>
+    <button id="login" class="plain" hidden>Log in <i data-icon="log-in"></i></button>
+    <div class="user-area" hidden>
+      <button aria-label="Account" title="Account" aria-expanded="false" id="user"></button>
+      <div id="accountMenu" hidden>
+        <span id="accountEmail"></span>
+        <a href="/write/credits.txt" target="_blank" rel="noopener">Open source <i data-icon="arrow-up-right"></i></a>
+        <button id="logout">Log out <i data-icon="log-out"></i></button>
+        <span role="alert" id="logoutMessage"></span>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="startTitle">
+      <h1 id="startTitle">Start a paper</h1>
+      <p class="onDevice">Drafts stay in this browser.<span id="memberHint"> Sign up free to edit.</span></p>
+      <div class="choices" role="group" aria-label="How would you like to start?">
+        <button data-kind="blank" aria-pressed="false"><span class="illustration"><i data-icon="file-plus"></i></span><span>Blank paper<small>Start from scratch</small></span></button>
+        <button data-kind="template" aria-pressed="true"><span class="illustration"><i data-icon="panels-top-left"></i></span><span>Template<small>Make a copy to edit</small></span></button>
+        <button data-kind="import" aria-pressed="false"><span class="illustration"><i data-icon="folder-up"></i></span><span>Import<small>Open a .tex or .zip file</small></span></button>
+      </div>
+    </section>
+    <p class="notice" id="notice" role="status" hidden></p>
+    <aside id="resume" hidden><i data-icon="history"></i><span>Continue</span><button id="latest"></button><i data-icon="arrow-right"></i></aside>
+    <div class="studio">
+      <div id="choose">
+        <div class="pick" id="pickTemplate">
+          <i data-icon="book-open"></i>
+          <select aria-label="Choose a template" id="template">
+            <option value="article">Research article</option><option value="waves">Figure with TikZ</option>
+            <option value="tides">Data table</option><option value="depth">Math notes</option>
+          </select><i data-icon="chevron-down"></i>
+        </div>
+        <span id="blankName" hidden><i data-icon="file-text"></i> Untitled paper</span>
+        <button id="replace" hidden><i data-icon="file-up"></i><span></span> <u>Change file</u></button>
+        <div class="spacer"></div>
+        <button class="primary" id="open" disabled>Open in editor <i data-icon="arrow-right"></i></button>
+      </div>
+      <div id="drop" hidden>
+        <div class="dropArt"><i data-icon="folder-up"></i></div>
+        <div class="dropText"><strong>Drop a .tex or ZIP file here</strong><small>Up to 8 MB. Your file stays on this device.</small></div>
+        <button id="browse" class="primary">Choose a file</button>
+
+      </div>
+      <input id="upload" type="file" hidden accept=".tex,.zip">
+      <p id="exampleLabel" hidden>Example preview · Choose a file to see your paper here.</p>
+      <div id="panes">
+        <div class="mobileSwitch" role="group" aria-label="View">
+          <button data-pane="source" aria-pressed="false"><i data-icon="code-xml"></i> Source</button><button data-pane="pdf" aria-pressed="true"><i data-icon="file-text"></i> PDF</button>
+        </div>
+        <div class="panes">
+          <section class="source" aria-label="LaTeX source">
+            <div class="toolbar">
+              <i data-icon="file-code"></i><span id="mainName">main.tex</span><span id="readonly">Read only</span>
+              <div class="spacer"></div>
+              <div class="actions" id="editTools" hidden>
+                <button aria-label="Undo" title="Undo" id="undo"><i data-icon="undo-2"></i></button>
+                <button aria-label="Redo" title="Redo" id="redo"><i data-icon="redo-2"></i></button>
+                <button aria-label="Find" title="Find" id="find"><i data-icon="search"></i></button>
+                <span class="divider"></span>
+                <button class="textButton" id="downloadSource"><i data-icon="download"></i><span>Source</span></button>
+              </div>
+            </div>
+            <div id="code"></div>
+          </section>
+          <section class="preview" aria-label="PDF preview">
+            <div class="toolbar">
+              <span class="pdfLabel">PDF preview</span>
+              <div class="actions" id="pages" hidden>
+                <button id="prev" title="Previous page" aria-label="Previous page"><i data-icon="chevron-left"></i></button>
+                <span id="pageNo"></span>
+                <button id="next" title="Next page" aria-label="Next page"><i data-icon="chevron-right"></i></button>
+              </div>
+              <div class="spacer"></div>
+              <div class="actions" id="magnify" hidden>
+                <button id="minus" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+                <button id="zoom" title="Fit width" aria-label="Fit width">100%</button>
+                <button id="plus" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+              </div>
+              <button id="downloadPDF" class="primary" hidden><i data-icon="download"></i> <span>Download PDF</span></button>
+            </div>
+            <div id="paperView" tabindex="0" role="region" aria-label="Rendered paper"></div>
+            <div id="placeholder" role="status">Preparing preview…</div>
+          </section>
+        </div>
+        <div id="alert" role="alert" hidden><i data-icon="circle-alert"></i><span></span><button id="jump" hidden></button><button id="retry">Retry</button></div>
+        <div class="bottom">
+          <span id="local"><i data-icon="monitor"></i> <span>Files stay in this browser</span></span>
+          <span class="spacer"></span>
+          <span id="job" role="status"></span>
+          <button id="build" hidden><i data-icon="refresh-cw"></i><span>Compile</span></button>
+        </div>
+      </div>
+    </div>
+    <noscript>Enable JavaScript to write and compile in this browser.</noscript>
+  </main>
+  <dialog id="auth" aria-labelledby="dialogTitle" aria-describedby="subtitle">
+    <div class="card">
+      <div class="shore"><img src="/assets/mark.svg" width="49" height="45" alt=""></div>
+      <button class="close" id="closeAuth" aria-label="Close"><i data-icon="x"></i></button>
+      <div class="inner">
+        <h2 id="dialogTitle">Create your free account</h2>
+        <p id="subtitle">Your paper is ready. Sign up to start editing.</p>
+        <form id="credentials" method="post" novalidate>
+          <label for="address">Email</label>
+          <input type="email" autocomplete="username" id="address" name="email" inputmode="email" autocapitalize="none" placeholder="you@university.edu" required maxlength="254" autofocus>
+          <label for="pass">Password</label>
+          <div class="secret"><input type="password" autocomplete="new-password" id="pass" name="password" placeholder="15+ characters" required maxlength="256" aria-describedby="passHint">
+            <button type="button" aria-label="Show password" id="reveal"><i data-icon="eye"></i><i data-icon="eye-off"></i></button>
+          </div>
+          <small id="passHint">Use a memorable phrase. Password reset isn’t available yet.</small>
+          <p id="accountError" role="alert"></p>
+          <button type="submit" class="primary" id="submit"><span>Create account &amp; open editor</span><i data-icon="arrow-right"></i></button>
+        </form>
+        <p class="switch"><span>Already registered?</span> <button id="flip">Log in</button></p>
+        <p class="fine"><i data-icon="hard-drive"></i> Drafts stay in this browser. No cloud backup.</p>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="library" aria-labelledby="libraryTitle"><div class="card inner">
+    <button class="close" aria-label="Close"><i data-icon="x"></i></button>
+    <h2 id="libraryTitle">My papers</h2><p>Saved in this browser. Download a copy before clearing site data.</p>
+    <div id="items"></div>
+    <button class="primary" id="newPaper"><i data-icon="plus"></i>New paper</button>
+  </div></dialog>
+</body>
+</html>
