@@ -4,7 +4,11 @@ const src = new URL('./src/', import.meta.url);
 const dist = new URL('./dist/', import.meta.url);
 const articlePath = 'overleaf-alternatives/';
 // Small enough to send in the document, avoiding a render-blocking round trip.
-const styles = await readFile(new URL('assets/site.css', src), 'utf8');
+const coast = await readFile(new URL('assets/coast.svg', src), 'utf8');
+// Reference the same SVG on both layouts without another request, even on mobile.
+const svg = encodeURIComponent(coast).replaceAll('%20', ' ').replaceAll('%2C', ',').replaceAll('%3D', '=');
+const styles = ':root{--coast:url("data:image/svg+xml,' + svg + '")}\n' +
+  (await readFile(new URL('assets/site.css', src), 'utf8')).replaceAll('url("./coast.svg")', 'var(--coast)');
 
 const faqs = [
   {
