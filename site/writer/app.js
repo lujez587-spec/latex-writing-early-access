@@ -647,20 +647,9 @@ async function init(){
     url.searchParams.delete('solo')
     history.replaceState(history.state,'',url.pathname+url.search+url.hash)
     if(!loggedIn()){
-      const intro=document.createElement('p')
-      intro.textContent=route==='return'?'Log in with the account used at checkout to check your Solo subscription.':
-        'Solo encrypted backup · US$7 per month. Log in or create an account to continue.'
-      soloOffer?.then(info=>{
-        if(info?.checkout===false)intro.textContent=info.canNotify?
-          'Solo · US$7 per month. Sign in to request an email when checkout opens. No charge.':
-          'Questions about Solo? Contact hello@paperharbor.org.'
-      })
-      el('subtitle').after(intro)
-      try{
-        const result=await auth('login',false)
-        if(!result)return
-        identity(result)
-      }finally{intro.remove()}
+      const result=await auth('login',false,{route,offer:soloOffer})
+      if(!result)return
+      identity(result)
     }
     await refreshLibrary()
     await copies.openSolo(route)

@@ -42,7 +42,16 @@ function reveal(input,shown){
 export function authDialog(record=()=>{}){
   const dialog=el('auth'),form=el('credentials'),email=el('address'),pass=el('pass')
   const token=el('token'),submit=el('submit'),error=el('accountError')
-  let intent,go,resolve,busy=false,revision=0
+  let intent,go,resolve,solo,busy=false,revision=0
+  function soloIntro(){
+    if(solo.route==='return')return 'Log in with the account you used at checkout.'
+    if(solo.info?.checkout===false){
+      if(!solo.info.canNotify)return 'Questions about Solo? Contact hello@paperharbor.org.'
+      const start=intent==='register'?'Create a free account':'Log in'
+      return start+' to request an email when checkout opens. No charge.'
+    }
+    return intent==='register'?'Create your account to review Solo before paying.':'Log in to add encrypted cloud backup.'
+  }
   function reset(){
     error.textContent=''
     for(const field of [email,pass,token])field.removeAttribute('aria-invalid')
@@ -56,12 +65,17 @@ export function authDialog(record=()=>{}){
     intent=mode
     const login=mode==='login',create=mode==='register',ask=mode==='request',key=mode==='key',code=mode==='code'
     reset()
-    label('dialogTitle',login?'Welcome back':create?'Create your free account':ask?'Reset your password':'Set a new password')
-    label('subtitle',login?(go?'Log in to open this paper.':'Open drafts saved in this browser.'):
-      create?'Your paper is ready. Sign up to start editing.':
+    const forSolo=solo&&(login||create)
+    label('dialogTitle',forSolo&&login?'PaperHarbor Solo':login?'Welcome back':create?'Create your free account':ask?'Reset your password':'Set a new password')
+    label('subtitle',forSolo?soloIntro():login?(go?'Log in to open this paper.':'Open drafts saved in this browser.'):
+      create?(go?'Your paper is ready. Sign up to start editing.':'Sign up to start writing in this browser.'):
       ask?'We’ll email a code if this address has an account.':
       key?'Use the recovery key you saved for this account.':
       'If this account exists, enter the latest email code here within 10 minutes.')
+    toggle('authRules',create)
+    toggle('draftHint',!solo&&(login||create))
+    toggle('soloHint',forSolo&&login)
+    toggle('authSwitch',!(login&&solo?.route==='return'))
     toggle('tokenField',key||code)
     toggle('passwordGroup',!ask)
     toggle('forgot',login)
@@ -81,7 +95,7 @@ export function authDialog(record=()=>{}){
     label('resetMethod',key?'Use an email code':'Use a recovery key')
     toggle('resendReset',code)
     submit.querySelector('span').textContent=busy?(login?'Logging in…':ask?'Requesting code…':create?'Creating account…':'Updating password…'):
-      login?(go?'Log in & open editor':'Log in'):create?'Create account & open editor':ask?'Email me a code':'Reset password & log in'
+      login?(go?'Log in & open editor':'Log in'):create?(go?'Create account & open editor':'Create free account'):ask?'Email me a code':'Reset password & log in'
     el('flip').previousElementSibling.textContent=login?'New to PaperHarbor?':create?'Already registered?':''
     label('flip',login?'Create account':create?'Log in':'Back to login')
     for(const field of form.elements)field.disabled=busy
@@ -157,8 +171,14 @@ export function authDialog(record=()=>{}){
         err.message==='invalid_code'?token:intent==='request'?email:pass)
     }
   }
-  return (mode,continueToPaper)=>new Promise(done=>{
+  return (mode,continueToPaper,context=null)=>new Promise(done=>{
     go=continueToPaper;busy=false;revision++;resolve=done
+    solo=context
+    context?.offer?.then(info=>{
+      if(solo!==context||!dialog.open)return
+      solo.info=info
+      if(intent==='login'||intent==='register')label('subtitle',soloIntro())
+    })
     reveal(pass,false)
     paint(mode)
     dialog.showModal()

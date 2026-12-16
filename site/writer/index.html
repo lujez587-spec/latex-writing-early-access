@@ -189,9 +189,10 @@
           <p id="accountError" role="alert"></p>
           <button type="submit" class="primary" id="submit"><span>Create account &amp; open editor</span><i data-icon="arrow-right"></i></button>
         </form>
-        <p class="switch"><span>Already registered?</span> <button id="flip">Log in</button></p>
-        <p class="fine"><i data-icon="hard-drive"></i> Drafts stay in this browser. No cloud backup.<!-- measurement --></p>
-        <p class="authRules">By creating an account, you agree to our <a href="/terms/" target="_blank" rel="noopener">Terms of service</a> and acknowledge our <a href="/privacy/" target="_blank" rel="noopener">Privacy policy</a>.</p>
+        <p class="switch" id="authSwitch"><span>Already registered?</span> <button id="flip">Log in</button></p>
+        <p class="fine" id="draftHint"><i data-icon="hard-drive"></i> Drafts stay in this browser. No cloud backup.<!-- measurement --></p>
+        <p class="fine" id="soloHint" hidden>US$7/month · Cancel anytime · <a href="/refunds/" target="_blank" rel="noopener">Refund policy</a></p>
+        <p class="authRules" id="authRules">By creating an account, you agree to our <a href="/terms/" target="_blank" rel="noopener">Terms of service</a> and acknowledge our <a href="/privacy/" target="_blank" rel="noopener">Privacy policy</a>.</p>
       </div>
     </div>
   </dialog>
