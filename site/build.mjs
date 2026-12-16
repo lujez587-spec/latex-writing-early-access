@@ -341,6 +341,8 @@ const guideSections = [
 const article = await page('article.html', '../', articleUrl, {
   ARTICLE_SECTIONS: guideSections.map(([id, label]) => `<a href="#${id}">${label}</a>`).join('\n          '),
 });
+// Pages uses a root 404.html to serve missing paths without falling back to the homepage.
+const notFound = await page('404.html', '/', undefined, { BRAND: brand('/') });
 
 // Discard generated routes and hashed bundles that belong to an earlier build.
 await Promise.all([
@@ -352,6 +354,7 @@ await Promise.all([
   writeFile(new URL('_routes.json', dist), JSON.stringify({ version: 1, include: ['/api/account', metrics && '/api/event', metrics && '/api/journey', nativeList && '/api/waitlist'].filter(Boolean), exclude: [] })),
   cp(new URL('assets/', src), new URL('assets/', dist), { recursive: true }),
   writeFile(new URL('index.html', dist), home),
+  writeFile(new URL('404.html', dist), notFound),
   writeFile(new URL(`${articlePath}index.html`, dist), article),
   writeFile(new URL('robots.txt', dist), `User-agent: *\nAllow: /\n${homeUrl ? `Sitemap: ${homeUrl}sitemap.xml\n` : ''}`),
   homeUrl

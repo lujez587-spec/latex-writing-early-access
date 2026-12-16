@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>404 · Page not found | PaperHarbor</title>
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <style>
+    body {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-height: 100vh;
+      min-height: 100svh;
+      background: url("/assets/coast.svg") center bottom / 100% clamp(150px, 33vw, 62vh) no-repeat,
+                  linear-gradient(#fff, #e4f1ff 78%, #f6faff);
+    }
+    header { padding-block: 24px; }
+    main { align-self: center; padding: 40px 16px clamp(148px, 28vh, 350px); text-align: center; }
+    h1 { font: 520 clamp(40px, 6vw, 84px)/1.05 var(--display); }
+    .lead { max-width: 35rem; font-size: clamp(17px, 1.5vw, 20px); }
+    .button-row { flex-wrap: wrap; }
+    .button-row .button { min-height: 46px; }
+  </style>
+</head>
+<body>
+  <header class="wrap">{{BRAND}}</header>
+  <main>
+    <p class="eyebrow">Error 404</p>
+    <h1>Page not found</h1>
+    <p class="lead">Looking for a draft? Open the editor in the browser you used to write it.</p>
+    <div class="button-row">
+      <a class="button" href="/">Back to home</a>
+      <a class="button button-outline" href="/write/">Open editor <span aria-hidden="true">→</span></a>
+    </div>
+  </main>
+</body>
+</html>
