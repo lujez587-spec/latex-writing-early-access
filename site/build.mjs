@@ -14,8 +14,8 @@ const styles = siteStyles.replace('url("./newsreader-hero.woff2")', `url("data:f
 
 const faqs = [
   {
-    question: 'Can I use PaperHarbor today?',
-    answer: 'Yes. Open a .tex file or small project ZIP to preview the PDF before signing up. Use a free account to edit, save locally and download your PDF or source. Some packages and complex projects may need a full TeX installation. Cloud sync and shared editing are on the hosting waitlist.',
+    question: 'How do I test Overleaf alternatives for private drafts?',
+    answer: 'Try a paper you know well. Check where the source is stored and compare the figures, equations and page breaks with your existing PDF. In PaperHarbor you can preview a .tex file or small project ZIP locally before signing up. Some packages and complex projects may need a full TeX installation.',
   },
   {
     question: 'Will self-hosting stay free?',
@@ -294,7 +294,20 @@ const offer = terms && (links.solo || links.team)
 
 const homeUrl = siteOrigin ? `${siteOrigin}/` : undefined;
 const articleUrl = homeUrl ? `${homeUrl}${articlePath}` : undefined;
+const shareImage = escapeHtml((siteOrigin || '') + '/assets/paperharbor-preview.png');
+const shareAlt = 'PaperHarbor previews a LaTeX paper without uploading it. The source and its PDF appear side by side.';
 const home = await page('index.html', './', homeUrl, {
+  SHARE_CARD: `<meta property="og:site_name" content="PaperHarbor">
+  <meta property="og:image" content="${shareImage}">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="${shareAlt}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Preview LaTeX without uploading your paper | PaperHarbor">
+  <meta name="twitter:description" content="Open a .tex file or project ZIP and see the PDF before you sign up. Edit and export for free in your browser.">
+  <meta name="twitter:image" content="${shareImage}">
+  <meta name="twitter:image:alt" content="${shareAlt}">`,
   DEMO: await demoMarkup(),
   FAQ_LIST: faqMarkup(),
   FAQ_SCHEMA: faqSchema(),

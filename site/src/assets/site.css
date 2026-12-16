@@ -34,7 +34,7 @@ a,button,summary{touch-action:manipulation}
 .skip:focus{position:fixed;top:10px;left:16px;width:auto;height:auto;clip-path:none;background:white;padding:10px;z-index:10}
 h1,h2,h3,strong,b,summary{color:var(--ink)}
 h1,h2{font-family:var(--display);font-weight:520;line-height:1.05;letter-spacing:-.034em;text-wrap:balance}
-h1,.foundation h2,.article-body section:first-child h2{font-family:"Newsreader Hero",var(--display)}
+h1,.article-body section:first-child h2{font-family:"Newsreader Hero",var(--display)}
 h1{font-size:clamp(48px,5vw,76px)}
 h2{font-size:clamp(39px,3.7vw,54px)}
 h2+p{margin-top:15px}
@@ -109,7 +109,15 @@ html:has(dialog[open]){overflow:hidden}
 
 /* Product, comparison and plans */
 .foundation,.faq,.waitlist-grid{display:grid;grid-template-columns:1fr 1fr;gap:9%;align-items:center;padding-block:100px}
-.foundation{padding-top:120px}
+.local-drafts{display:grid;grid-template-columns:1fr 1fr;gap:9%;align-items:center;padding-block:clamp(52px,6vw,90px);border-bottom:1px solid var(--rule)}
+.local-drafts p+p{margin-top:12px}
+.foundation{padding-top:clamp(52px,6vw,90px)}
+.local-drafts h2,.foundation h2,.home-guide h2{font-size:clamp(34px,3.25vw,48px);line-height:1.1}
+@media(max-width:800px){
+  .local-drafts{display:block;padding-block:42px}
+  .local-drafts h2{margin-bottom:15px}
+  .local-drafts h2,.foundation h2,.home-guide h2{font-size:clamp(29px,6.8vw,38px);text-wrap:balance}
+}
 .hosting-options{margin-top:24px}
 details{border-bottom:1px solid var(--rule)}
 summary{display:flex;align-items:center;justify-content:space-between;gap:16px;list-style:none;font-size:19px;font-weight:600;padding:19px 0;cursor:pointer;line-height:1.45;letter-spacing:-.019em}
@@ -126,6 +134,7 @@ details p{font-size:16px;padding:0 30px 21px 0;margin-top:-6px}
 .drawing strong{padding:5px 14px;border-radius:5px;background:#e3eeff;color:#184ca9;font-size:15px;letter-spacing:-.01em}
 .blueprint p{padding:21px 32px 25px;font-size:15px;line-height:1.6;background:white}
 .plan-comparison{padding-bottom:90px}
+.comparison-note{margin-top:17px;font-size:15px;color:var(--muted)}
 .feature-select,.plan-switch{display:none}
 .plan-comparison h2,.plan-comparison h2+p,.section-lead{text-align:center;margin-inline:auto;max-width:830px;text-wrap:balance}
 .comparison{margin-top:34px;border:1px solid #d6e1ef;border-radius:12px;overflow:hidden}
