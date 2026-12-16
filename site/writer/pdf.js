@@ -15,6 +15,7 @@ export function createPreview(container, onPages) {
   let trim = true
   let resetScroll = false
   let destroyed = false
+  let displayedPage
 
   function reportPages() {
     onPages({ number, count: pdf.numPages, zoom, trim })
@@ -71,17 +72,19 @@ export function createPreview(container, onPages) {
       pageCanvas.setAttribute('aria-label', `PDF page ${next.number} of ${documentProxy.numPages}`)
       pageCanvas.width = Math.max(1, Math.ceil(viewport.width))
       pageCanvas.height = Math.max(1, Math.ceil(viewport.height))
-      pageCanvas.style.width = `${next.cssWidth}px`
-      pageCanvas.style.height = `${cssHeight}px`
       next.task = page.render({ canvas: pageCanvas, viewport })
       await next.task.promise
 
       if (render !== next) return
       // Fit visible ink, with a small border. Measure a small offscreen render so
       // that charts and equations count too. The PDF bytes are never changed.
-      if(next.trim) fitInk(pageCanvas,next.cssWidth)
+      if(next.trim) fitInk(pageCanvas)
       const top = container.scrollTop
       const left = container.scrollLeft
+      if (displayedPage !== next.number) pageCanvas.classList.add('page-arrival')
+      displayedPage = next.number
+      // Keep the old page fitted until the final, crisp replacement is ready.
+      pageCanvas.style.width = zoom + '%'
       if (canvas) canvas.replaceWith(pageCanvas)
       else container.append(pageCanvas)
       releaseCanvas(canvas)
@@ -99,10 +102,13 @@ export function createPreview(container, onPages) {
     }
   }
 
-  const observer = new ResizeObserver(() => {
-    // Keep the last successful page if a resize interrupts or fails to render.
+  function redraw() {
+    // Scale the current canvas during a drag. Rasterize once at the final width.
+    if (canvas && document.documentElement.classList.contains('resizing')) return
     void draw().catch(() => {})
-  })
+  }
+  const observer = new ResizeObserver(redraw)
+  container.addEventListener('splitterend', redraw)
   observer.observe(container)
 
   function unload() {
@@ -166,6 +172,7 @@ export function createPreview(container, onPages) {
     destroy() {
       destroyed = true
       observer.disconnect()
+      container.removeEventListener('splitterend', redraw)
       unload()
       releaseCanvas(canvas)
       canvas = undefined
@@ -174,7 +181,7 @@ export function createPreview(container, onPages) {
 }
 
 // Trim only blank margins, retaining an option to see the full original page.
-function fitInk(canvas,width){
+function fitInk(canvas){
   const small=document.createElement('canvas')
   small.width=224
   small.height=Math.min(740,Math.max(1,Math.round(224*canvas.height/canvas.width)))
@@ -200,6 +207,5 @@ function fitInk(canvas,width){
   canvas.width=clipped.width
   canvas.height=clipped.height
   canvas.getContext('2d').drawImage(clipped,0,0)
-  canvas.style.height=width*clipped.height/clipped.width+'px'
   clipped.width=clipped.height=0
 }

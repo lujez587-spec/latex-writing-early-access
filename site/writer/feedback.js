@@ -85,16 +85,23 @@ export function setupFeedback(record, qa, enabled = true) {
   for (const choice of choices) choice.addEventListener('click', async () => {
     if (pending || state === 'submitted') return
     pending = true
+    choice.setAttribute('aria-busy','true')
     showStatus('Sending feedback…')
     let received
     try { received = await record('feedback', { value: choice.dataset.feedback }) } catch { received = false }
     pending = false
+    choice.removeAttribute('aria-busy')
     if (received !== true && received !== undefined) {
       showStatus('Couldn’t send feedback. Try again.', true)
       return
     }
     remember('submitted')
     showStatus(thanks.textContent)
+    if (!panel.hidden) {
+      const focused = question.contains(document.activeElement) || document.activeElement === toggle
+      showPanel(trigger)
+      if (focused) thanks.focus({ preventScroll: true })
+    }
   })
 
   return {

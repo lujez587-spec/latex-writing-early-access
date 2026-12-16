@@ -11,7 +11,7 @@
   <style>
     body {
       display: grid;
-      grid-template-rows: auto 1fr;
+      grid-template-rows: auto 1fr auto;
       min-height: 100vh;
       min-height: 100svh;
       background: url("/assets/coast.svg") center bottom / 100% clamp(150px, 33vw, 62vh) no-repeat,
@@ -23,6 +23,9 @@
     .lead { max-width: 35rem; font-size: clamp(17px, 1.5vw, 20px); }
     .button-row { flex-wrap: wrap; }
     .button-row .button { min-height: 46px; }
+    @media (prefers-color-scheme: dark) {
+      body { background: linear-gradient(#101c30, #192c43); }
+    }
   </style>
 </head>
 <body>
@@ -30,11 +33,12 @@
   <main>
     <p class="eyebrow">Error 404</p>
     <h1>Page not found</h1>
-    <p class="lead">Looking for a draft? Open the editor in the browser you used to write it.</p>
+    <p class="lead">Looking for a saved paper? Open the editor in the browser where you wrote it.</p>
     <div class="button-row">
-      <a class="button" href="/">Back to home</a>
-      <a class="button button-outline" href="/write/">Open editor <span aria-hidden="true">→</span></a>
+      <a class="button" href="/write/">Open editor <span aria-hidden="true">→</span></a>
+      <a class="button button-outline" href="/">Back to home</a>
     </div>
   </main>
+  {{FOOTER}}
 </body>
 </html>

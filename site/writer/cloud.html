@@ -1,8 +1,10 @@
 <dialog id="cloud" aria-labelledby="cloudTitle">
   <div class="card inner">
     <button class="close" aria-label="Close"><i data-icon="x"></i></button>
-    <div class="cloudLabel"><i data-icon="cloud"></i> PaperHarbor Solo</div>
-    <h2 id="cloudTitle">Cloud backup</h2>
+    <div class="cloudLabel"><i data-icon="cloud"></i> PaperHarbor Solo
+      <span id="soloTest" hidden>Sandbox · Test billing only</span>
+    </div>
+    <h2 id="cloudTitle" tabindex="-1" autofocus>Encrypted cloud backup</h2>
     <p class="cloudLead" id="cloudLead"></p>
     <p id="cloudMessage" role="status" aria-live="polite"></p>
     <div id="cloudBody" hidden>
@@ -58,6 +60,34 @@
       </div>
       <button id="cloudSee" class="plain" hidden>See my papers<i data-icon="arrow-right"></i></button>
     </div>
+    <section id="soloPanel" hidden aria-label="Solo subscription">
+      <h3 id="soloTitle" hidden></h3>
+      <ul id="soloDetails">
+        <li><i data-icon="cloud-upload"></i><div><strong>Back up as you write</strong>
+          <p>Manually or automatically while this tab is open.</p></div></li>
+        <li><i data-icon="history"></i><div><strong>Keep your latest 5 backups</strong>
+          <p>Up to 16 MiB for your entire library, including attachments.</p></div></li>
+        <li><i data-icon="key-round"></i><div><strong>Restore on another device</strong>
+          <p>Save your backup key. Only you can unlock your files.</p></div></li>
+      </ul>
+      <div id="soloOffer">
+        <strong>US$7<span> / month</span></strong>
+        <p>Renews automatically. Cancel anytime.</p>
+      </div>
+      <p id="soloMessage" role="status" aria-live="polite"></p>
+      <div class="cloudActions">
+        <button class="primary" id="soloAction" hidden></button>
+        <button class="primary" id="soloNotify" hidden>Notify me by email</button>
+        <a class="primary" id="soloLink" target="_blank" rel="noopener noreferrer" hidden></a>
+        <button class="plain" id="soloRefresh" hidden>Check status</button>
+      </div>
+      <nav aria-label="Billing help and policies">
+        <a id="soloRefunds" target="_blank" rel="noopener noreferrer">Request a refund</a>
+        <a href="mailto:hello@paperharbor.org?subject=PaperHarbor%20Solo%20billing">Support</a>
+        <a id="soloTerms" target="_blank" rel="noopener noreferrer">Terms</a>
+        <a id="soloPrivacy" target="_blank" rel="noopener noreferrer">Privacy</a>
+      </nav>
+    </section>
     <button class="primary" id="cloudVerify" hidden>Verify email</button>
     <button class="plain" id="cloudRetry" hidden>Refresh backups</button>
     <a class="plain" id="cloudPlans" href="/?from=writer#pricing" target="_blank" rel="noopener" data-writer-plans hidden>View plans<i data-icon="arrow-up-right"></i></a>

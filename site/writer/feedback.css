@@ -85,3 +85,11 @@
   #feedbackOpen, .feedbackPlans a, #feedbackDismiss, .feedbackChoices button { min-height: 44px; }
   #feedbackDismiss { min-width: 44px; }
 }
+
+#downloadFeedback, #feedbackQuestion, #feedbackThanks {
+  animation: writer-arrive var(--ph-mid, 180ms) var(--ph-ease, ease-out);
+}
+.feedbackChoices button { background: var(--surface); }
+#feedbackStatus.failed { color: var(--danger); }
+#downloadFeedback :is(button, a):not([aria-disabled=true]):hover { background: var(--soft); }
+.feedbackChoices button[aria-busy=true] { color: var(--blue); border-color: currentColor; }

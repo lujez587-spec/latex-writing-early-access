@@ -4,15 +4,18 @@
 #cloudOpen:hover{background:#e6efff}
 #cloud{max-width:min(476px,calc(100vw - 26px))}
 #cloud .inner{padding:28px 30px}
-#cloud h2{text-align:left;font-size:29px;margin:10px 0;letter-spacing:-.035em}
+#cloud h2{text-align:left;font-size:29px;line-height:1.16;margin:12px 0 0;letter-spacing:-.035em;text-wrap:balance}
+/* The static title takes initial dialog focus. Keep focus rings on every control. */
+#cloudTitle[tabindex="-1"]:focus{outline:none}
 #cloud p{font-size:14px;line-height:1.5;color:var(--quiet);text-align:left}
-#cloud .cloudLead{font-size:15px;margin:0}
+#cloud .cloudLead{font-size:15px;margin:10px 0 0}
+#cloudLead:empty{display:none}
 .cloudLabel,.cloudRow,.cloudStep,#cloud .cloudFoot,.cloudActions,.cloudCheck{display:flex;align-items:center;gap:9px}
-.cloudLabel{font-size:14px;font-weight:650;color:#1b54bb}
+.cloudLabel{font-size:14px;font-weight:650;color:var(--blue);padding-right:30px;flex-wrap:wrap;gap:6px 8px}
 #cloudBody,#cloudRetry,#cloudPlans,#cloudVerify,#cloudSee{margin-top:17px}
 #cloud .cloudFoot{align-items:flex-start;font-size:13px;margin:19px 0 0;border-top:1px solid var(--line);padding-top:15px}
-.cloudStep{align-items:flex-start;background:var(--pale);border-radius:12px;padding:15px;gap:12px}
-.cloudStep svg{margin-top:3px;color:#1853ce}
+.cloudStep{align-items:flex-start;gap:12px}
+.cloudStep svg{margin-top:3px;color:var(--blue)}
 .cloudStep p,#cloudHistory p,#cloudPreview p{margin-top:4px}
 .cloudActions{margin:12px 0;flex-wrap:wrap}
 .cloudActions button{flex:auto;min-height:42px;font-size:14px}
@@ -22,7 +25,7 @@
 #cloudGuard{background:#fff6e6;padding:12px 15px;border-radius:10px}
 #cloudGuard p{color:#724411}
 #cloudStored .delete{color:#a73219}
-#cloudReveal summary{cursor:pointer;color:#154fb7;width:fit-content}
+#cloudReveal summary{cursor:pointer;color:var(--blue);width:fit-content}
 #cloudKeyText{display:block;font:13px/1.6 var(--mono);padding:10px;overflow-wrap:anywhere;user-select:all;background:var(--pale);margin-top:6px}
 .cloudCheck{font-size:14px;line-height:1.4;cursor:pointer;margin:10px 0;min-height:32px;overflow-wrap:anywhere}
 #cloud input[type=checkbox]{appearance:auto;width:18px;height:18px;flex:none;margin:0;accent-color:var(--blue)}
@@ -47,7 +50,59 @@
 @media(max-width:520px){
  #cloud .inner{padding:22px 18px}
  #cloud h2{font-size:26px}
- .cloudStep{padding:12px}
  .cloudRow button{min-height:42px}
  #cloudRows .cloudRow{font-size:13px}
+}
+
+#soloTest{font-size:12px;font-weight:700;padding:3px 8px;color:#804300;background:#fff0c7;border-radius:6px}
+#soloPanel{margin-top:20px;text-align:left}
+#cloudBody:not([hidden])~#soloPanel{border-top:1px solid var(--line);padding-top:16px}
+#cloudBody:not([hidden])~#soloPanel #soloDetails{display:none}
+#cloudBody:not([hidden])~#soloPanel #soloOffer{border:0;padding:0}
+#soloTitle{font-size:16px;margin:0}
+#soloDetails{display:grid;gap:14px;margin:0 0 18px;padding:0;list-style:none}
+#soloDetails li{display:flex;gap:12px;font-size:15px;line-height:1.4}
+#soloDetails svg{margin-top:2px;color:var(--blue)}
+#soloDetails strong{font-weight:650}
+#soloDetails p{margin-top:2px;text-wrap:pretty}
+#soloOffer{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;border-top:1px solid var(--line);padding-top:16px}
+#soloOffer strong{font-size:23px;line-height:1.25;letter-spacing:-.035em;white-space:nowrap}
+#soloOffer strong span{font-size:15px;font-weight:500;letter-spacing:0}
+#soloOffer p{font-size:14px}
+#soloMessage:empty,#soloPanel .cloudActions:not(:has(> :not([hidden]))){display:none}
+#soloMessage.checking{display:grid;place-items:center;min-height:46px}
+#soloMessage:not(:empty){margin:14px 0 4px}
+#cloud #soloMessage.error{color:var(--danger,#a73219)}
+#soloPanel .cloudActions{margin:14px 0 4px}
+#soloPanel .cloudActions>*{width:100%;min-height:46px;font-size:15px;white-space:normal;line-height:1.35;padding:8px 12px}
+#soloPanel nav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 18px;color:var(--quiet);font-size:13px}
+#soloPanel nav a{min-height:44px;font-weight:500;text-underline-offset:3px}
+#soloPanel nav a:hover,#soloRefunds{text-decoration:underline}
+#soloPanel nav a:hover{color:var(--blue)}
+@media(prefers-reduced-motion:no-preference){
+ #cloud :is(#soloMessage,#cloudMessage):not(:empty){animation:cloudStatus var(--ph-mid) var(--ph-ease)}
+ #cloud a{transition:color var(--ph-mid) var(--ph-ease),transform var(--ph-mid) var(--ph-ease)}
+ #cloud a:active{transform:scale(.985);transition-duration:var(--ph-fast)}
+}
+@keyframes cloudStatus{from{opacity:.35}}
+@media(prefers-color-scheme:dark){
+ #cloudOpen{color:var(--blue);background:var(--pale);border-color:var(--line)}
+ #cloudOpen:hover{background:var(--soft)}
+ #soloTest,#cloudGuard{color:#ffda8c;background:#493216}
+ #cloudGuard p{color:inherit}
+ #cloud #cloudMessage{color:#a1ead3;background:#133d37}
+ #cloud #cloudMessage.error{color:#ffbaa7;background:#49251e}
+ #cloudStored .delete,#cloudRows .delete,#showBackup.cloudPaused{color:var(--danger,#ffbaa7)}
+}
+@media(max-width:420px){
+ #soloPanel nav{gap:0 14px}
+ #soloPanel nav a{min-height:44px}
+ #soloDetails{gap:12px}
+ #soloDetails li{gap:9px}
+}
+@media(max-width:360px){
+ #soloDetails{gap:9px;margin-bottom:12px}
+ #soloPanel{margin-top:12px}
+ #soloOffer{padding-top:10px}
+ #soloPanel nav{display:grid;grid-template-columns:auto auto;gap:0 22px}
 }

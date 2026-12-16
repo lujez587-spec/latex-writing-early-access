@@ -28,7 +28,7 @@
       <div class="wrap">
         <div class="hero-copy">
           <h1>Overleaf alternatives <span>for private drafts</span></h1>
-          <p class="lead">Preview a .tex file or ZIP before you sign up. Your browser builds the PDF without uploading your paper. Edit and export for free.</p>
+          <p class="lead">Open a .tex file or project ZIP to see the PDF on this device. Sign up free to edit and export. Your manuscript stays in your browser.</p>
           <div class="button-row">
             {{WRITER_CTA}}
             <a class="button button-outline" href="/write/?from=import" data-write><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H5v18h14V9L13 3v6h6M8 13h8m-8 4h5"/></svg>Preview my file</a>
@@ -39,10 +39,83 @@
     </section>
 
     <section class="wrap local-drafts" aria-labelledby="drafts-title">
-      <h2 id="drafts-title">Overleaf alternatives for private, local drafts</h2>
+      <h2 id="drafts-title">Where your draft is saved</h2>
       <div>
-        <p>To try a free Overleaf alternative with your own paper, <a href="/write/?from=import" data-write>open a .tex file or a small project ZIP</a> in PaperHarbor. Your browser compiles the PDF on this device, so you can check the layout before you sign up.</p>
-        <p>Sign up free to edit the source and export your PDF. Drafts stay in this browser by default. Download a copy before you switch devices.</p>
+        <p>When you <a href="/write/?from=import" data-write>open your own project</a>, PaperHarbor compiles it here. You can check the layout before creating an account.</p>
+        <p>Return to the same browser to keep writing. Download your source before clearing browser data or switching devices.</p>
+      </div>
+    </section>
+
+    <section class="plans-section" id="pricing" aria-labelledby="pricing-title">
+      <div class="wrap">
+        <div class="section-lead">
+
+          <h2 id="pricing-title">{{PLAN_TITLE}}</h2>
+          <p>{{PLAN_INTRO}}</p>
+        </div>
+        <div class="plan-switch" role="group" aria-label="Filter plans" hidden>
+          <button type="button" aria-pressed="true">Personal &amp; hosted</button>
+          <button type="button" aria-pressed="false">Your server</button>
+        </div>
+        <div class="plans">
+          <article class="plan plan-featured">
+            <p class="plan-kind">{{SOLO_KIND}}</p>
+            <h3>Solo</h3>
+            <p class="price"><strong>$7</strong><span>per month</span></p>
+            <ul>
+              <li>Encrypted on your device before upload</li>
+              <li>5 latest backups, up to 16 MiB each</li>
+              <li>Restore selected papers on another device</li>
+            </ul>
+            <p class="solo-note">Cancel anytime · <a href="/refunds/">Refund policy</a></p>
+            {{SOLO_CTA}}
+          </article>
+          <article class="plan">
+            <p class="plan-kind">Proposed hosting</p>
+            <h3>Hosted Free</h3>
+            <p class="price"><strong>$0</strong><span>per month</span></p>
+            <ul>
+              <li>Target of about 2 collaborators</li>
+              <li>60 seconds per compile</li>
+              <li>Limited active projects</li>
+            </ul>
+            {{FREE_CTA}}
+          </article>
+          <article class="plan">
+            <p class="plan-kind">Proposed hosting</p>
+            <h3>Team</h3>
+            <p class="price"><strong>$12</strong><span>per person / month</span></p>
+            <ul>
+              <li>No plan-based collaborator limit</li>
+              <li>Shared templates and admin dashboard</li>
+              <li>Priority support</li>
+            </ul>
+            {{TEAM_CTA}}
+          </article>
+          <article class="plan" data-hosting="server">
+            <p class="plan-kind">Proposed · your server</p>
+            <h3>Self-hosted</h3>
+            <p class="price"><strong>Free</strong><span>software</span></p>
+            <ul>
+              <li>Open-source LaTeX editor</li>
+              <li>No plan-based collaborator limit</li>
+              <li>You run and maintain the server</li>
+            </ul>
+            {{SELF_CTA}}
+          </article>
+          <article class="plan" data-hosting="server">
+            <p class="plan-kind">Proposed deployment</p>
+            <h3>Private</h3>
+            <p class="price"><strong>€500–1,500</strong><span>per year</span></p>
+            <ul>
+              <li>SSO with LDAP support</li>
+              <li>Dedicated database and backups</li>
+              <li>Service-level agreement</li>
+            </ul>
+            {{PRIVATE_CTA}}
+          </article>
+        </div>
+        {{PAYMENT_STATUS}}
       </div>
     </section>
 
@@ -53,7 +126,7 @@
         <div class="hosting-options">
           <details name="hosting" open>
             <summary>Self-hosted</summary>
-            <p>Your lab runs the free software on its own servers, installs updates and manages backups. There’s no planned cap on the number of coauthors.</p>
+            <p>Your lab would install updates and keep its own backups. We propose free software with no plan-based limit on coauthors.</p>
           </details>
           <details name="hosting">
             <summary>Managed hosting</summary>
@@ -97,9 +170,9 @@
         <div class="comparison"><table><caption class="visually-hidden">PaperHarbor, Overleaf Free and Server Pro</caption>
           <thead><tr><th scope="col">Feature</th><th scope="col">PaperHarbor hosting (planned)</th><th scope="col">Overleaf Free</th><th scope="col">Server Pro</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Price</th><td data-label="PaperHarbor hosting (planned)">Free self-hosted software. Free and paid managed plans.</td><td data-label="Overleaf Free">Free cloud plan.</td><td data-label="Server Pro">Contact sales for a quote.</td></tr>
+            <tr><th scope="row">Price</th><td data-label="PaperHarbor hosting (planned)">Proposed free self-hosted software and paid hosting options.</td><td data-label="Overleaf Free">Free cloud plan.</td><td data-label="Server Pro">Contact sales for a quote.</td></tr>
             <tr><th scope="row">Hosting</th><td data-label="PaperHarbor hosting (planned)">Self-hosted, managed or private options proposed.</td><td data-label="Overleaf Free">Overleaf cloud.</td><td data-label="Server Pro">On-premises in your environment.</td></tr>
-            <tr><th scope="row">Collaborators</th><td data-label="PaperHarbor hosting (planned)">No plan-based limit for self-hosting. Managed limits depend on plan.</td><td data-label="Overleaf Free">One invited collaborator per project.</td><td data-label="Server Pro">Subject to license and quote.</td></tr>
+            <tr><th scope="row">Collaborators</th><td data-label="PaperHarbor hosting (planned)">No cap proposed for self-hosting. Managed limits are under review.</td><td data-label="Overleaf Free">One invited collaborator per project.</td><td data-label="Server Pro">Subject to license and quote.</td></tr>
             <tr><th scope="row">Track changes</th><td data-label="PaperHarbor hosting (planned)">Planned. Integration still to be tested.</td><td data-label="Overleaf Free">Not included.</td><td data-label="Server Pro">Included.</td></tr>
             <tr><th scope="row">Compile isolation</th><td data-label="PaperHarbor hosting (planned)">Sandboxed compiles tested locally.</td><td data-label="Overleaf Free">Cloud service managed by Overleaf.</td><td data-label="Server Pro">Sandboxed compiles available.</td></tr>
           </tbody>
@@ -108,84 +181,10 @@
       </div>
     </section>
 
-    <section class="plans-section" id="pricing" aria-labelledby="pricing-title">
-      <div class="wrap">
-        <div class="section-lead">
-
-          <h2 id="pricing-title">Early-access plans</h2>
-          <p>Proposed pricing for self-hosted and managed projects. Features, limits and prices may change before launch.</p>
-        </div>
-        <div class="plan-switch" role="group" aria-label="Filter plans" hidden>
-          <button type="button" aria-pressed="true">Managed hosting</button>
-          <button type="button" aria-pressed="false">Your server</button>
-        </div>
-        <div class="plans">
-          <article class="plan">
-            <p class="plan-kind">Your infrastructure</p>
-            <h3>Self-hosted</h3>
-            <p class="price"><strong>Free</strong><span>software</span></p>
-            <ul>
-              <li>Open-source LaTeX editor</li>
-              <li>No plan-based collaborator limit</li>
-              <li>You run and maintain the server</li>
-            </ul>
-            {{SELF_CTA}}
-          </article>
-          <article class="plan">
-            <p class="plan-kind">Managed hosting</p>
-            <h3>Free</h3>
-            <p class="price"><strong>$0</strong><span>per month</span></p>
-            <ul>
-              <li>Target of about 2 collaborators</li>
-              <li>60 seconds per compile</li>
-              <li>Limited active projects</li>
-            </ul>
-            {{FREE_CTA}}
-          </article>
-          <article class="plan plan-featured">
-            <p class="plan-kind">Personal backup · In testing</p>
-            <h3>Solo</h3>
-            <p class="price"><strong>$7</strong><span>per month</span></p>
-            <ul>
-              <li>Encrypted on your device before upload</li>
-              <li>5 latest backups, up to 16 MiB each</li>
-              <li>Restore selected papers on another device</li>
-            </ul>
-            <p class="solo-note">You keep the key. Restoring keeps existing drafts intact.</p>
-            {{SOLO_CTA}}
-          </article>
-          <article class="plan">
-            <p class="plan-kind">Managed hosting</p>
-            <h3>Team</h3>
-            <p class="price"><strong>$12</strong><span>per person / month</span></p>
-            <ul>
-              <li>No plan-based collaborator limit</li>
-              <li>Shared templates and admin dashboard</li>
-              <li>Priority support</li>
-            </ul>
-            {{TEAM_CTA}}
-          </article>
-          <article class="plan">
-            <p class="plan-kind">Dedicated deployment</p>
-            <h3>Private</h3>
-            <p class="price"><strong>€500–1,500</strong><span>per year</span></p>
-            <ul>
-              <li>SSO with LDAP support</li>
-              <li>Dedicated database and backups</li>
-              <li>Service-level agreement</li>
-            </ul>
-            {{PRIVATE_CTA}}
-          </article>
-        </div>
-        {{PAYMENT_STATUS}}
-      </div>
-    </section>
-
     <section class="wrap home-guide" aria-labelledby="guide-title">
       <div>
-        <p class="eyebrow">The 2026 guide</p>
-        <h2 id="guide-title">Why writers look for Overleaf alternatives</h2>
-        <p>Our <a href="./overleaf-alternatives/">guide to Overleaf alternatives for research teams</a> compares Ayakaleaf Pro, Overleaf Community Edition and Aldine. See what changes when a third author joins, coauthors prefer Git or the lab needs to keep drafts on its own servers.</p>
+          <h2 id="guide-title">Why writers look for Overleaf alternatives</h2>
+        <p>Compare Ayakaleaf Pro, Overleaf Community Edition and Aldine for a lab that needs shared editing, Git or its own servers.</p>
       </div>
       <a class="button button-outline" href="./overleaf-alternatives/">Compare self-hosted editors <span aria-hidden="true">→</span></a>
     </section>
@@ -210,7 +209,7 @@
               <option value="">Still deciding</option>
               <option value="self-hosted">Self-hosted</option>
               <option value="hosted-free">Hosted Free</option>
-              <option value="solo">Solo · $7/month</option>
+              {{SOLO_OPTION}}
               <option value="team">Team · $12/person/month</option>
               <option value="private">Private · €500–1,500/year</option>
             </select>

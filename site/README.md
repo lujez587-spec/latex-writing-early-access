@@ -2,7 +2,7 @@
 
 静态英文首页和[对比文章](https://paperharbor.org/overleaf-alternatives/)由 Node.js 编译，共用 FAQ 数据源生成可见问题和 JSON-LD。字体本地提供，许可文件随附。Cloudflare Pages Functions 处理编辑器账号、候补报名和事件。
 
-每月 7 美元的 Solo 正在[邀请测试加密云备份](../docs/solo.zh-CN.md)。正式构建使用 VAULT_MODE=invite，VAULT_BUCKET 指向专属私有桶。现有免费文件备份照常可用，候补登记不会授予权限或产生费用。
+Solo 是唯一订阅方案，每月 7 美元，提供[加密云备份](../docs/solo.zh-CN.md)。正式构建使用 VAULT_MODE=invite，VAULT_BUCKET 指向专属私有桶。现有免费文件备份照常可用，候补登记不会授予权限或产生费用。
 
 ## 看页面
 
@@ -40,7 +40,7 @@ npm run funnel -- --out "$PWD/../../PaperHarbor-dashboard.html"
 npm run funnel -- --out "$PWD/../../PaperHarbor-QA.html" --test
 ```
 
-报表仅从 D1 提取分组汇总，真实付款需另行在 Stripe 核对。参见[推广和指标说明](../docs/first-users.zh-CN.md)。
+报表仅从 D1 提取分组汇总。启用收款后，真实付款需另行在 Waffo Pancake 核对。参见[推广和指标说明](../docs/first-users.zh-CN.md)。
 
 登录 Cloudflare 账户，在 D1 的 `paperharbor-waitlist` 看名单，`paperharbor-events` 看事件。也可以在已登录 Wrangler 的终端执行下列**只读汇总**。不要把邮箱导出到仓库、公开工单或分析工具。
 
@@ -66,8 +66,14 @@ npm run report
 | CF_WAITLIST=1、WAITLIST_DB_ID | 绑定独立的名单库 LIST。未配置表单时，网站关闭报名。 |
 | FORMSPREE_ENDPOINT | 选配形如 `https://formspree.io/f/表单ID` 的公开地址。配置后优先于 Cloudflare，隐私说明随之更新。旧名单需单独保存和去重，切换前确认收件箱回执。 |
 | UMAMI_SCRIPT_URL、UMAMI_WEBSITE_ID、UMAMI_HOST_URL | 可选接入 Umami，第三项仅适用于独立收集域。 |
-| CHECKOUT_MODE、PAYMENT_LINK_FREE、PAYMENT_LINK_SOLO、PAYMENT_LINK_TEAM | 默认 off，未填链接时按钮指向候补。test 只接受 Stripe 测试链接，live 只接受直接生产链接，不带查询参数。Free 仅接零金额登记。 |
-| EARLY_ACCESS_TERMS | Solo 或 Team 开启收款前配置一次性预售的权益、金额、交付、退款、联系方式等条款页。不要把订阅链接接到一次性预售文案上。 |
+| CHECKOUT_MODE | 旧商品链接配置。Solo 订阅构建保持 `off`，一次性预售链接留空。 |
+
+## Solo 订阅配置
+
+1. 在名单库 `LIST` 先应用 `analytics/accounts.sql` 和 `analytics/vault.sql`，再应用 `analytics/subscription.sql`。
+2. 正式构建设置 `SITE_URL=https://paperharbor.org`、`VAULT_MODE=invite`、私有 `VAULT_BUCKET`、`WAFFO_MODE=prod`、`WAFFO_STORE_ID` 和 `WAFFO_PRODUCT_ID`。由站主在 Pages Secrets 配置 `WAFFO_MERCHANT_ID` 和 `WAFFO_PRIVATE_KEY`，并在 Pancake 勾选确认、提交商户审核。正式收款须等密钥齐备且商户获批。
+3. 隔离沙盒使用正式域名、`WAFFO_MODE=test` 和 Pages Secrets 中的 `WAFFO_TEST_PRIVATE_KEY`、`WAFFO_TEST_USER_ID`。只有服务端指定且已验证邮箱的测试账号可结账。沙盒订单使用独立作用域。
+4. 已验证邮箱的用户在 **Backups → Cloud backup** 发起结账，由服务端核验付款并开通权益。生产模式缺密钥时，符合条件的账号可以主动登记开通通知，登记使用账号邮箱且不会扣费。用户可在 **Manage subscription** 停止下次续订，权益保留至已付周期结束。退款可在买家门户申请，按条款和适用权利审核。
 
 首次在新账号搭建时，先选定独立的 Pages 项目，在 `build.mjs` 调整项目名及链接。使用 `npx wrangler d1 create` 分别创建上述两库，填入各自 ID。仅在对应空库执行 `analytics/schema.sql`（事件）和 `analytics/waitlist.sql`（名单）。当前站点使用 Direct Upload，推送 GitHub 不会自动发布。
 

@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {unzipSync,zipSync} from 'fflate'
 
-export async function buildWriter(pvuv=null,vault=null){
+export async function buildWriter(pvuv=null,vault=null,solo=null,motion=''){
   const root = fileURLToPath(new URL('../',import.meta.url))
   const target=root+'dist/write/'
   await mkdir(target,{recursive:true})
@@ -17,7 +17,7 @@ export async function buildWriter(pvuv=null,vault=null){
     .replace('Drafts stay in this browser.', 'Drafts are saved locally by default.')
     .replace('Files stay in this browser','Saved locally by default')
     .replace('Your file stays on this device.', 'Your file opens locally.')
-    .replace('Cloud backup and collaboration are planned.', 'Solo cloud backup is in private testing.')
+    .replace('Cloud backup and collaboration are planned.', solo?.mode==='prod'?'Solo adds encrypted cloud backups.':'Solo cloud backup is in private testing.')
   const icons = new Map()
   for (const [,key] of html.matchAll(/<i data-icon="([a-z0-9-]+)"><\/i>/g)){
     if(icons.has(key)) continue
@@ -51,7 +51,7 @@ export async function buildWriter(pvuv=null,vault=null){
   const shared={absWorkingDir:root,bundle:true,format:'esm',target:['chrome120','safari17.4','firefox128'],minify:true,legalComments:'eof',metafile:true}
   const results=await Promise.all([
     build({...shared,entryPoints:['writer/app.js'],outdir:target,splitting:true,chunkNames:'chunks/[name]-[hash]',
-      define:{__PH_VAULT__:JSON.stringify(vault),__PH_PVUV__:JSON.stringify(pvuv),__TEX_ARCHIVES__:JSON.stringify(archives),__STARTERS__:JSON.stringify(seeds),__PUBLIC_ORIGIN__:JSON.stringify(process.env.SITE_URL||''),__PH_EVENTS__:JSON.stringify(process.env.CF_EVENTS==='1')}}),
+      define:{__PH_SOLO__:JSON.stringify(solo),__PH_VAULT__:JSON.stringify(vault),__PH_PVUV__:JSON.stringify(pvuv),__TEX_ARCHIVES__:JSON.stringify(archives),__STARTERS__:JSON.stringify(seeds),__PUBLIC_ORIGIN__:JSON.stringify(process.env.SITE_URL||''),__PH_EVENTS__:JSON.stringify(process.env.CF_EVENTS==='1')}}),
     build({...shared,entryPoints:['writer/engine.js'],outfile:target+'engine.js'}),
   ])
   const packages = new Set(['lucide'])
@@ -79,7 +79,7 @@ export async function buildWriter(pvuv=null,vault=null){
     writeFile(target+'credits.txt',credits.join('\n')),
     cp(root+'node_modules/pdfjs-dist/build/pdf.worker.min.mjs',target+'pdf.worker.min.mjs'),
     cp(root+'writer/papers/',target+'papers/',{recursive:true}),
-    writeFile(target+'writer.css',(await Promise.all(['writer','workspace','feedback',...(vault?['cloud']:[])].map(name=>readFile(root+'writer/'+name+'.css','utf8')))).join('\n')),
+    writeFile(target+'writer.css',(await Promise.all(['writer','workspace','feedback',...(vault?['cloud']:[])].map(name=>readFile(root+'writer/'+name+'.css','utf8')))).join('\n')+motion),
     writeFile(root+'dist/_headers',(await readFile(root+'writer/headers.txt','utf8'))
       .replace('%%ARCHIVES%%',archives.map(a=>a.url+'\n  Cache-Control: public, max-age=31536000, immutable').join('\n')))
   ])

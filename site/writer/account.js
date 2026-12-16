@@ -91,6 +91,12 @@ export function authDialog(record=()=>{}){
     pass.value='';token.value=''
     reveal(pass,false)
     paint(mode)
+    if(dialog.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+      const heading=el('dialogTitle')
+      heading.getAnimations().forEach(animation=>animation.cancel())
+      heading.animate([{opacity:.55,transform:'translateY(3px)'},{opacity:1,transform:'none'}],
+        {duration:parseFloat(getComputedStyle(dialog).getPropertyValue('--ph-mid'))||180,easing:'ease-out'})
+    }
     focus(!email.value||mode==='request'?email:mode==='key'||mode==='code'?token:pass)
   }
   function close(result=null){
@@ -169,6 +175,7 @@ export function accountTools(getUser,identify,closeMenu){
   const message=(value='')=>label('securityMessage',value)
   function paint(next){
     mode=next
+    dialog.dataset.step=next
     const user=getUser(),verify=next==='verify',result=next==='result',remove=next==='remove',done=next==='done'
     message()
     input.value=''

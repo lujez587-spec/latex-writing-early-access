@@ -24,6 +24,7 @@
     "@codemirror/view": "6.44.3",
     "@lezer/highlight": "1.2.5",
     "@lsd-cat/tstex": "0.1.0",
+    "@waffo/pancake-ts": "0.30.0",
     "codemirror": "6.0.2",
     "codemirror-lang-latex": "0.6.2",
     "esbuild": "0.28.2",

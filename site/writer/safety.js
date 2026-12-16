@@ -1,13 +1,14 @@
 import {exportLibrary,restoreLibrary} from './backup.js'
 import {listVersions} from './store.js'
 import {cloudBackup} from './cloud.js'
+import {enabledSolo} from './solo.js'
 const el=id=>document.getElementById(id)
 const set=(node,s)=>{node.textContent=s}
 const readable=e=>e?.name==='Error'?e.message:'Couldn’t access the file. Try again or choose another location.'
 const stamp=updated=>new Date(updated).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'medium'})
 const plural=n=>n===1?'one paper':n+' papers'
 
-export function safety({current,owner,user,qa,download,saved,restore,library,refresh,menu}){
+export function safety({current,owner,user,qa,download,saved,restore,library,refresh,menu,record}){
   let automatic, timer, queued=false, task, generation=0, pending=false
   const backups=el('backups'),versions=el('versions'),output=el('backupMessage')
   const button=el('showBackup'),folder=el('folderStatus')
@@ -152,10 +153,12 @@ export function safety({current,owner,user,qa,download,saved,restore,library,ref
     }catch(e){set(msg,readable(e))}
   }
   const config=__PH_VAULT__
-  const cloud=config&&location.origin===config.origin&&qa===(config.mode==='test')
-    ? cloudBackup({owner,user,qa,download,saved,library,refresh,folderChanged:schedule}) : null
+  const solo=typeof __PH_SOLO__!=='undefined'&&enabledSolo(__PH_SOLO__,location.origin,qa)?__PH_SOLO__:null
+  const cloud=config&&location.origin===config.origin&&(qa===(config.mode==='test')||!!solo)
+    ? cloudBackup({owner,user,qa,download,saved,library,refresh,folderChanged:schedule,solo,record}) : null
   if(!cloud)return {schedule,settle,stop}
   return {
+    openSolo:solo?cloud.open:undefined,
     schedule(){schedule();cloud.schedule()},
     async settle(){await Promise.all([settle(),cloud.settle()])},
     stop(){stop();cloud.stop()}

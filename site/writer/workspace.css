@@ -165,3 +165,47 @@ dialog{overscroll-behavior:contain}
 .short-screen.editing .bottom{height:38px;padding-bottom:0}
 .short-screen.editing .notice{padding-block:4px}
 .short-screen.editing #splitter{top:40px}
+
+#splitter:before{transition:background-color var(--ph-fast,110ms),box-shadow var(--ph-fast,110ms)}
+.resizing #splitter:before,#splitter:focus-visible:before{box-shadow:0 0 0 4px var(--soft)}
+#layout button:not([aria-pressed=true]):hover,#back:hover{color:var(--blue)}
+#safety button:hover{background:var(--soft);color:var(--blue)}
+#versionsList details[open] summary{color:var(--blue)}
+#items,#versionsList,#versionsList pre{overscroll-behavior:contain}
+#items button{grid-template-columns:minmax(0,1fr)}
+#accountMenu>button:disabled{color:var(--good)}
+#items button small{overflow-wrap:anywhere}
+@container(max-width:350px){
+ .editing .actions button{min-width:31px}
+ .editing #pages:not([hidden])~#downloadPDF{padding-inline:6px}
+ .editing .toolbar>.spacer{min-width:0}
+}
+@media(prefers-color-scheme:dark){
+ #moved a,.inlineLink,#forgot,#protect,#viewRestored,#layout button[aria-pressed=true]{color:var(--blue)}
+ #layout,.accentIcon,#keyValue{background:var(--pale);border-color:var(--line)}
+ #layout button,.inner #backupNote,.folderBox p{color:var(--quiet)}
+ #layout button[aria-pressed=true]{background:#27446b;color:#c2dbff}
+ #splitter:before{background:#637e9c;box-shadow:0 0 0 3px #13243a}
+ #splitter:hover:before,#splitter:focus-visible:before,.resizing #splitter:before{background:var(--blue)}
+ #safety #retrySave,#safety .failed{color:var(--danger)}
+ .folderBox{border-color:var(--line)}
+ #versionsList summary{color:var(--ink)}
+ #securityMessage:not(:empty),#backupMessage:not(:empty),#versionMessage:not(:empty){color:var(--ink);background:var(--pale)}
+ #code .cm-editor,#code .cm-gutters{background:var(--surface);color:var(--ink)}
+ #code .cm-gutters{color:#96a9c4}
+ #code .cm-editor.cm-focused{box-shadow:inset 0 0 0 1.5px #4a6894}
+ #code .cm-activeLineGutter,#code .cm-activeLine{background:#182e49}
+ #code .cm-errorline{background:#492b21;box-shadow:inset 3px 0 var(--danger)}
+ #code .cm-selectionBackground{background:#324666}
+ #code .cm-focused .cm-selectionBackground{background:#254e82}
+ #code .cm-cursor,#code .cm-dropCursor{border-left-color:var(--ink)}
+ #code .cm-content{caret-color:var(--ink)}
+ #code .cm-searchMatch{background:#8f672980;outline:1px solid #af8a4b}
+ #code .cm-searchMatch-selected{background:#a05a24}
+ #code .cm-panels,#code .cm-tooltip,#code .cm-button,#code .cm-textfield{
+  background:var(--pale);color:var(--ink);border-color:var(--line)
+ }
+ #code .cm-button:enabled:hover,#code .cm-tooltip-autocomplete li:hover{color:var(--ink);background:var(--soft)}
+ #code .cm-tooltip-autocomplete li[aria-selected=true]{background:#29548c;color:white}
+ #code .cm-textfield{background:var(--surface)}
+}

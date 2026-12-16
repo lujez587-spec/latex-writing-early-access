@@ -7,9 +7,9 @@ let preferred=null,mode='pdf',editing=false,ratio=50
 const press=(selector,value)=>document.querySelectorAll('[data-'+selector+']').forEach(b=>{
   b.setAttribute('aria-pressed',String(b.dataset[selector]===value))
 })
-function resize(split){
-  const minimum=Math.max(35,Math.min(50,Math.ceil(34500/Math.max(1,panes.clientWidth))))
-  ratio=Math.max(minimum,Math.min(100-minimum,Math.round(split)))
+function resize(split,width=panes.clientWidth){
+  const minimum=Math.max(35,Math.min(50,Math.ceil(34500/Math.max(1,width))))
+  ratio=Math.max(minimum,Math.min(100-minimum,Math.round(split*10)/10))
   divider.setAttribute('aria-valuemin',minimum)
   divider.setAttribute('aria-valuemax',100-minimum)
   divider.setAttribute('aria-valuenow',ratio)
@@ -18,6 +18,7 @@ function resize(split){
 }
 function render(){
   const view=single.matches?mode:!editing?'split':preferred||(portrait.matches?'source':'split')
+  if(view!=='split'&&drag)endDrag()
   panes.dataset.view=view
   layout.hidden=single.matches||!editing
   divider.hidden=!editing||view!=='split'
@@ -53,17 +54,23 @@ divider.onkeydown=e=>{
   e.preventDefault()
   resize(e.key==='Enter'?50:e.key==='Home'?0:e.key==='End'?100:ratio+(e.key==='ArrowLeft'?-3:3))
 }
+let drag
+function endDrag(){
+  drag=undefined
+  root.classList.remove('resizing')
+  el('paperView').dispatchEvent(new Event('splitterend'))
+}
 divider.onpointerdown=e=>{
-  if(e.button!==0)return
+  if(e.button!==0||!e.isPrimary)return
   divider.setPointerCapture(e.pointerId)
+  const {width}=panes.getBoundingClientRect()
+  drag={id:e.pointerId,width,start:e.clientX-width*ratio/100}
   root.classList.add('resizing')
 }
 divider.onpointermove=e=>{
-  if(!divider.hasPointerCapture(e.pointerId))return
-  const {left,width}=panes.getBoundingClientRect()
-  resize((e.clientX-left)/width*100)
+  if(drag?.id===e.pointerId)resize((e.clientX-drag.start)/drag.width*100,drag.width)
 }
-divider.onlostpointercapture=()=>root.classList.remove('resizing')
+divider.onlostpointercapture=e=>{if(drag?.id===e.pointerId)endDrag()}
 let frame
 function viewport(){
   cancelAnimationFrame(frame)

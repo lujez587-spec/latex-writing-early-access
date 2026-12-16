@@ -8,11 +8,11 @@ import {tags as t} from '@lezer/highlight'
 import {latex,latexLanguage} from 'codemirror-lang-latex'
 
 const colors=HighlightStyle.define([
-  {tag:[t.keyword,t.controlKeyword,t.name,t.macroName,t.definitionKeyword],color:'#6441b1'},
-  {tag:[t.atom,t.number,t.bool,t.string,t.special(t.string),t.attributeName,t.labelName],color:'#006a63'},
-  {tag:[t.bracket,t.punctuation,t.meta,t.operator],color:'#2b5992'},
-  {tag:t.comment,color:'#657887',fontStyle:'italic'},
-  {tag:[t.heading,t.strong],color:'#174d98',fontWeight:'600'}
+  {tag:[t.keyword,t.controlKeyword,t.name,t.macroName,t.definitionKeyword],color:'var(--code)'},
+  {tag:[t.atom,t.number,t.bool,t.string,t.special(t.string),t.attributeName,t.labelName],color:'var(--literal)'},
+  {tag:[t.bracket,t.punctuation,t.meta,t.operator],color:'var(--punctuation)'},
+  {tag:t.comment,color:'var(--comment)',fontStyle:'italic'},
+  {tag:[t.heading,t.strong],color:'var(--heading)',fontWeight:'600'}
 ])
 const markLine=StateEffect.define()
 const error=StateField.define({

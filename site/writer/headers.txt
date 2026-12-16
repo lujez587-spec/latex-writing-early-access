@@ -1,3 +1,13 @@
+/
+  Cache-Control: public, no-transform, max-age=0, must-revalidate
+/overleaf-alternatives/
+  Cache-Control: public, no-transform, max-age=0, must-revalidate
+/terms/
+  Cache-Control: public, no-transform, max-age=0, must-revalidate
+/privacy/
+  Cache-Control: public, no-transform, max-age=0, must-revalidate
+/refunds/
+  Cache-Control: public, no-transform, max-age=0, must-revalidate
 /write/
   Cache-Control: public, no-transform, max-age=0, must-revalidate
 /write/*

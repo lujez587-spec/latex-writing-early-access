@@ -1,0 +1,154 @@
+import { WaffoPancake } from '@waffo/pancake-ts'
+import { billingKey } from './access.js'
+
+// Limit chunked requests as well. Verify exactly the UTF-8 wire text.
+export async function rawBody(request, limit) {
+  if (!request.body || request.headers.has('Content-Encoding') ||
+      Number(request.headers.get('Content-Length')) > limit) return null
+  const reader = request.body.getReader()
+  const bytes = new Uint8Array(limit)
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    if (size + value.length > limit) {
+      await reader.cancel()
+      return null
+    }
+    bytes.set(value, size)
+    size += value.length
+  }
+  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, size))
+}
+
+export function gateway(env) {
+  return new WaffoPancake({
+    merchantId: env.WAFFO_MERCHANT_ID,
+    privateKey: billingKey(env),
+    environment: env.WAFFO_MODE,
+    fetch: async (url, init) => {
+      // Workers implements manual and follow. Reject 3xx below before any
+      // signed request could be replayed at a different location.
+      const response = await fetch(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(10000) })
+      if (!response.ok) throw Error('gateway_' + response.status)
+      return response
+    }
+  })
+}
+
+// The API key, not the SDK environment option, chooses the gateway environment.
+// Pancake scopes storeWebhooks by key. Check its testMode even for empty results.
+// The checkout reference comes only from our signed create-session call. Unlike
+// an email address it cannot be selected or changed by the customer.
+const lookup = `query Solo($store: String!, $ref: String!, $checkout: Boolean!) {
+  store(id: $store) { id storeWebhooks { channel url testMode events } }
+  subscriptionProducts(storeId: $store) @include(if: $checkout) {
+    id status billingPeriod prices { currency priceInfo { amount } }
+  }
+  subscriptionOrders(storeId: $store, limit: 10, filter: {
+    orderMerchantExternalId: { eq: $ref }, status: { in: ["active","canceling","past_due"] }
+  }) {
+    id status orderMerchantExternalId billingPeriod currentPeriodEnd currentPeriodNumber
+    subscriptionProduct { id }
+    priceSnapshot { currency regularPhase { subtotal total } }
+    payments {
+      id status periodNumber snapshotAmountDetails { currency subtotal total phase }
+      refunds { status pspAmountDetails { amount currency } }
+    }
+  }
+}`
+
+const required = ['subscription.activated','subscription.renewed','subscription.canceled','refund.succeeded']
+const seven = amount => /^7(?:\.0+)?$/.test(String(amount))
+const soloPrice = price => price && (seven(price.subtotal) || seven(price.total))
+const usd = currency => currency?.toUpperCase() === 'USD'
+
+// The provider sends display amounts. Sum in cents, without binary rounding.
+export function cents(value) {
+  const match = /^(\d{1,9})(?:\.(\d{1,2})0*)?$/.exec(String(value))
+  return match ? Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0')) : 0
+}
+
+function paid(charge) {
+  const price = charge.snapshotAmountDetails
+  if (!usd(price?.currency) || price.phase !== 'regular' || !soloPrice(price) ||
+      !Array.isArray(charge.refunds)) return false
+  const refunded = charge.refunds.reduce((sum, r) => r.status === 'succeeded' && usd(r.pspAmountDetails?.currency)
+    ? sum + cents(r.pspAmountDetails.amount) : sum, 0)
+  return cents(price.total) > refunded
+}
+
+async function lookupPlan(client, env, row, checkout) {
+  const { data, errors } = await client.graphql.query({
+    query: lookup, variables: { store: env.WAFFO_STORE_ID, ref: row.reference, checkout }
+  })
+  if (errors?.length || data?.store?.id !== env.WAFFO_STORE_ID ||
+      !Array.isArray(data.subscriptionOrders) || data.subscriptionOrders.length >= 10) throw Error('lookup')
+  const hooks = data.store.storeWebhooks.filter(h => h.testMode === (env.WAFFO_MODE === 'test'))
+  if (!hooks.length) throw Error('environment')
+  if (checkout) {
+    const events = hooks.filter(h => h.channel === 'http' && h.url === env.SITE_ORIGIN + '/api/waffo')
+      .flatMap(h => h.events)
+    const product = data.subscriptionProducts.find(p => p.id === env.WAFFO_PRODUCT_ID)
+    if (!required.every(name => events.includes(name)) || product?.status !== 'active' ||
+        product.billingPeriod !== 'monthly' ||
+        !product.prices.some(p => usd(p.currency) && seven(p.priceInfo?.amount))) throw Error('configuration')
+  }
+
+  let managed = 0, until = 0, payment = null
+  for (const order of data.subscriptionOrders) {
+    if (order.orderMerchantExternalId !== row.reference || order.subscriptionProduct?.id !== env.WAFFO_PRODUCT_ID ||
+        !['active','canceling','past_due'].includes(order.status)) continue
+    managed = 1
+    // A failed renewal may already have advanced the provider's period number.
+    // A previous charge, a trial or an authorization alone never pays this one.
+    const end = Math.floor(Date.parse(order.currentPeriodEnd) / 1000)
+    const period = order.currentPeriodNumber
+    if (order.status === 'past_due' || order.billingPeriod !== 'monthly' ||
+        !usd(order.priceSnapshot?.currency) || !soloPrice(order.priceSnapshot.regularPhase) ||
+        !Number.isSafeInteger(period) || period < 1 || !Number.isSafeInteger(end) || end <= until) continue
+    const charge = order.payments.find(p => p.status === 'succeeded' && p.id &&
+      p.periodNumber === period && paid(p))
+    if (charge) {
+      until = end
+      payment = charge.id
+    }
+  }
+  return { managed, until, payment }
+}
+
+export function subscription(db, scope, owner) {
+  return db.prepare('SELECT * FROM solo_subscriptions WHERE scope=? AND user_id=?').bind(scope, owner).first()
+}
+
+// Never apply deltas from events. Read the current order again on each change.
+// If a concurrent lookup committed while the network call was in flight, retry
+// with a fresh view. An old notification cannot undo a refund or a renewal.
+export async function reconcile(env, client, row, checkout = false) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const plan = await lookupPlan(client, env, row, checkout)
+    const saved = await env.LIST.prepare(
+      'UPDATE solo_subscriptions SET revision=revision+1,checked_at=unixepoch(),managed=?,payment_id=?,' +
+      'expires_at=CASE WHEN EXISTS(SELECT 1 FROM solo_events WHERE reference=? AND held_payment=?) ' +
+      'THEN 0 ELSE ? END WHERE reference=? AND revision=? RETURNING *'
+    ).bind(plan.managed, plan.payment, row.reference, plan.payment, plan.until, row.reference, row.revision).first()
+    if (saved) return saved
+    row = await subscription(env.LIST, row.scope, row.user_id)
+  }
+  throw Error('conflict')
+}
+
+export async function hostedLink(env, client, row, checkout) {
+  const buyerIdentity = row.buyer
+  const result = checkout
+    ? await client.checkout.authenticated.create({
+        productId: env.WAFFO_PRODUCT_ID, currency: 'USD', buyerIdentity, withTrial: false,
+        allowPromotionCodes: false, orderMerchantExternalId: row.reference,
+        expiresInSeconds: 300, successUrl: env.SITE_ORIGIN + '/write/?solo=return'
+      }, { idempotencyKey: crypto.randomUUID() })
+    : await client.auth.createCustomerPortalLink({ storeId: env.WAFFO_STORE_ID, buyerIdentity })
+  const url = new URL(checkout ? result.checkoutUrl : result.portalUrl)
+  if (url.origin !== 'https://pancake.waffo.ai' || url.username || url.password ||
+      !/^#token=[^&#\s]+$/.test(url.hash) || url.hash === '#token=undefined') throw Error('link')
+  return url.href
+}

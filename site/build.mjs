@@ -1,4 +1,6 @@
 import {buildWriter} from './writer/build.mjs';
+import { checkoutLinks, soloConfig } from './checkout.mjs';
+import { buildPolicies } from './policies.mjs';
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -11,10 +13,14 @@ if (pvuvSite && (!/^[A-Za-z0-9_-]{6,40}$/.test(pvuvSite) || !process.env.SITE_UR
   throw new Error('PVUV requires the public site ID, a canonical SITE_URL and CF_EVENTS=1.');
 }
 const usePVUV = !!pvuvSite && process.env.CHECKOUT_MODE !== 'test';
+const siteOrigin = originUrl('SITE_URL');
+const solo = soloConfig(process.env, siteOrigin);
+const selling = solo?.mode === 'prod';
 // Send the first headings' glyphs with the styles so titles fit before the first paint.
-const [siteStyles, displayFont] = await Promise.all([
+const [siteStyles, displayFont, motion] = await Promise.all([
   readFile(new URL('assets/site.css', src), 'utf8'),
   readFile(new URL('assets/newsreader-hero.woff2', src)),
+  readFile(new URL('motion.css', import.meta.url), 'utf8'),
 ]);
 const styles = siteStyles.replace('url("./newsreader-hero.woff2")', `url("data:font/woff2;base64,${displayFont.toString('base64')}")`);
 
@@ -48,19 +54,19 @@ const faqs = [
   }] : []),
   {
     question: 'What does Solo back up?',
-    answer: 'Solo is in testing. You choose whether to back up your papers. Your browser encrypts the source files and attachments together before sending them to Cloudflare storage. Each backup can hold up to 16 MiB for the entire library. The five most recent backups are kept. Save your backup key separately. PaperHarbor cannot recover it if you lose it.',
+    answer: (selling ? '' : 'Solo is in testing. ') + 'You choose whether to back up your papers. Your browser encrypts the source files and attachments together before sending them to Cloudflare storage. Each backup can hold up to 16 MiB for the entire library. The five most recent backups are kept. Save your backup key separately. PaperHarbor cannot recover it if you lose it.',
   },
   {
     question: 'Can I restore one paper on another device?',
-    answer: 'In the Solo test, sign in and open My papers → Backups → Cloud backup. Unlock with your backup key and choose the papers to restore. Different versions are added as separate copies. The free editor still lets you download and restore a local backup file.',
+    answer: 'With Solo, sign in and open My papers → Backups → Cloud backup. Unlock with your backup key and choose the papers to restore. Different versions are added as separate copies. The free editor still lets you download and restore a local backup file.',
   },
   {
     question: 'Does Solo include collaboration yet?',
-    answer: 'Solo is currently testing encrypted backups and recovery. Unlimited hosted projects, four-minute compiles, three to five collaborators and tracked changes are still planned. Joining the waitlist is free.',
+    answer: 'No. Solo covers personal encrypted backups and recovery. Live collaboration, shared editing and tracked changes are still planned.',
   },
   {
     question: 'How much does PaperHarbor cost?',
-    answer: 'The browser editor is free. We propose free self-hosted software and a free managed plan, $7 per month for Solo, $12 per person per month for Team, and €500–1,500 per year for Private. Joining the waitlist does not commit you to a purchase.',
+    answer: selling ? 'The browser editor is free. Solo costs US$7 per month and renews automatically. Cancel in Backups → Cloud backup → Manage subscription to stop the next renewal. Access lasts through your paid period.' : 'The browser editor is free. We propose free self-hosted software and a free managed plan, $7 per month for Solo, $12 per person per month for Team, and €500–1,500 per year for Private. Joining the waitlist does not commit you to a purchase.',
   },
   {
     question: 'How is this related to Overleaf Server Pro?',
@@ -177,12 +183,14 @@ function footer(prefix) {
   return `<footer class="site-footer">
     <div class="wrap">
       <div class="footer-main">
-        <div class="footer-brand">${brand(prefix || './')}<p>LaTeX writing, powered by the open-source community.</p></div>
+        <div class="footer-brand">${brand(prefix || './')}<p>LaTeX writing, powered by the open-source community.</p>
+          <p><strong>Customer support</strong><br><!--email_off--><a href="mailto:hello@paperharbor.org">hello@paperharbor.org</a><!--/email_off--></p>
+        </div>
         <nav aria-label="PaperHarbor">
           <strong>PaperHarbor</strong>
           <a href="/write/" data-write>Start Writing</a>
           <a href="${prefix}#approach">Hosting options</a>
-          <a href="${prefix}#pricing" data-pricing-nav="footer">Proposed pricing</a>
+          <a href="${prefix}#pricing" data-pricing-nav="footer">Pricing</a>
           ${form ? `<a href="${prefix}#waitlist">Join the waitlist</a>` : ''}
         </nav>
         <nav aria-label="Resources">
@@ -190,6 +198,9 @@ function footer(prefix) {
           <a href="${prefix}#compare">Compare plans</a>
           <a href="${prefix || './'}${articlePath}">2026 editor guide</a>
           <a href="${prefix}#faq">Common questions</a>
+          <a href="/terms/">Terms of service</a>
+          <a href="/privacy/">Privacy policy</a>
+          <a href="/refunds/">Cancellations and refunds</a>
         </nav>
         <nav aria-label="Open source">
           <strong>Open source</strong>
@@ -254,17 +265,6 @@ async function demoMarkup() {
   </figure>`;
 }
 
-function checkout(name) {
-  const url = httpsUrl('PAYMENT_LINK_' + name);
-  if (!url) return null;
-  if (url.origin !== 'https://buy.stripe.com' || !/^\/(?:test_)?[A-Za-z0-9]+$/.test(url.pathname) || url.search || url.hash) {
-    throw new Error('Use a direct buy.stripe.com Payment Link without tracking parameters.');
-  }
-  const mode = url.pathname.startsWith('/test_') ? 'test' : 'live';
-  if (process.env.CHECKOUT_MODE !== mode) throw new Error('Expected CHECKOUT_MODE=' + mode);
-  return url;
-}
-
 function planCta(key, label) {
   const classes = key === 'solo' ? 'button plan-button' : 'button button-outline plan-button';
   const link = links[key];
@@ -281,9 +281,9 @@ async function page(filename, prefix, pageUrl, values = {}) {
   const template = await readFile(new URL(filename, src), 'utf8');
   const url = escapeHtml(pageUrl ?? '');
   const tokens = {
-    SITE_STYLE: '<style>' + styles.replaceAll('url("./', 'url("' + prefix + 'assets/') + '</style>',
+    SITE_STYLE: '<style>' + styles.replaceAll('url("./', 'url("' + prefix + 'assets/') + motion + '</style>',
     HEADER: header(prefix, filename === 'article.html'),
-    FOOTER: footer(filename === 'article.html' ? prefix : ''),
+    FOOTER: footer(filename === 'index.html' ? '' : prefix),
     PAGE_URL: url ? `<link rel="canonical" href="${url}">\n  <meta property="og:url" content="${url}">` : '',
     UMAMI_SCRIPT: [verification, metrics, analytics].filter(Boolean).join('\n  '),
     WRITER_CTA: primaryCta(),
@@ -296,7 +296,6 @@ async function page(filename, prefix, pageUrl, values = {}) {
   });
 }
 
-const siteOrigin = originUrl('SITE_URL');
 const formspree = formspreeEndpoint();
 const nativeList = !formspree && process.env.CF_WAITLIST === '1';
 const vaultMode = process.env.VAULT_MODE || 'off';
@@ -313,12 +312,15 @@ const google = (process.env.GOOGLE_SITE_VERIFICATION || '').split(',').map(s => 
 if (google.some(s => !/^[a-zA-Z0-9_-]{20,100}$/.test(s))) throw new Error('Invalid Google verification tag.');
 const verification = google.map(s => `<meta name="google-site-verification" content="${s}">`).join('\n  ');
 const metrics = process.env.CF_EVENTS === '1' ? '<meta name="event-endpoint" content="/api/event">' : '';
-const links = { 'hosted-free': checkout('FREE'), solo: checkout('SOLO'), team: checkout('TEAM') };
+const links = checkoutLinks(process.env);
 const checkouts = Object.keys(links).filter(key => links[key]);
+if (solo?.mode === 'prod') checkouts.push('solo');
 const pvuv = usePVUV ? {site:pvuvSite,origin:siteOrigin,checkout:checkouts} : null;
 const terms = httpsUrl('EARLY_ACCESS_TERMS');
 if ((links.solo || links.team) && !terms) throw new Error('Provide EARLY_ACCESS_TERMS for the one-time offer, delivery, contact and refunds.');
-const offer = terms && (links.solo || links.team)
+const offer = selling
+  ? 'Solo renews at US$7 per month. The other plans are on the waitlist.'
+  : terms && (links.solo || links.team)
   ? `Early-bird payments are one-time purchases. <a href="${escapeHtml(terms.href)}">Read the offer, delivery date and refund terms</a> before paying.`
   : 'No payment is required. The prices above are estimates.';
 
@@ -343,12 +345,16 @@ const home = await page('index.html', './', homeUrl, {
   FAQ_SCHEMA: faqSchema(),
   SELF_CTA: planCta('self-hosted', 'Get kit updates'),
   FREE_CTA: planCta('hosted-free', 'Join Free waitlist'),
-  SOLO_CTA: planCta('solo', 'Join Solo waitlist'),
+  PLAN_TITLE: selling ? 'Choose your plan' : 'Early-access plans',
+  PLAN_INTRO: selling ? 'Write and export for free. Add Solo for encrypted backups. Hosting and team plans are on the waitlist.' : 'Proposed pricing for self-hosted and managed projects. Features, limits and prices may change before launch.',
+  SOLO_KIND: selling ? 'Personal cloud backup' : 'Personal backup · In testing',
+  SOLO_OPTION: selling ? '' : '<option value="solo">Solo · $7/month</option>',
+  SOLO_CTA: selling ? '<a class="button plan-button" data-price="solo" href="/write/?solo=start">View Solo <span aria-hidden="true">→</span></a>' : planCta('solo', 'Join Solo waitlist'),
   TEAM_CTA: planCta('team', 'Join Team waitlist'),
   PRIVATE_CTA: planCta('private', 'Contact our team'),
   PAYMENT_STATUS: `<p class="payment-status">${offer} ${form ? '' : 'The waitlist and private inquiries are closed.'}</p>`,
   WAITLIST_INTRO: form
-    ? 'Choose Solo for encrypted backup updates or Team for shared editing. For help running PaperHarbor at your lab, choose Private.'
+    ? (selling ? 'Choose Team for shared editing or Private for help running PaperHarbor at your lab.' : 'Choose Solo for encrypted backup updates or Team for shared editing. For help running PaperHarbor at your lab, choose Private.')
     : 'Sign-ups are closed. You can compare the proposed plans above.',
   WAITLIST_ACTION: form ? `action="${escapeHtml(form)}"` : '',
   WAITLIST_DISABLED: form ? '' : 'disabled',
@@ -381,7 +387,8 @@ await Promise.all([
 ]);
 await mkdir(new URL(articlePath, dist), { recursive: true });
 await Promise.all([
-  writeFile(new URL('_routes.json', dist), JSON.stringify({ version: 1, include: ['/api/account', vault && '/api/vault', metrics && '/api/event', metrics && '/api/journey', nativeList && '/api/waitlist'].filter(Boolean), exclude: [] })),
+  buildPolicies(dist, siteOrigin, motion),
+  writeFile(new URL('_routes.json', dist), JSON.stringify({ version: 1, include: ['/api/account', vault && '/api/vault', solo && '/api/subscription', solo && '/api/waffo', metrics && '/api/event', metrics && '/api/journey', nativeList && '/api/waitlist'].filter(Boolean), exclude: [] })),
   cp(new URL('assets/', src), new URL('assets/', dist), { recursive: true }),
   writeFile(new URL('index.html', dist), home),
   writeFile(new URL('404.html', dist), notFound),
@@ -399,7 +406,8 @@ if (pvuv) {
   await build({entryPoints:['pvuv-worker.js'],absWorkingDir:new URL('.',import.meta.url).pathname,
     bundle:true,format:'iife',minify:true,define:{__PH_PVUV__:JSON.stringify(pvuv)},outfile:pvWorker});
 } else await rm(pvWorker,{force:true});
-await buildWriter(pvuv, vault ? {mode:vaultMode, origin:siteOrigin} : null);
+await writeFile(new URL('assets/site.css', dist), siteStyles + motion);
+await buildWriter(pvuv, vault ? {mode:vaultMode, origin:siteOrigin} : null, solo, motion);
 // Pages may cache entry scripts for four hours after the HTML has changed.
 // Keep the stable paths, but give browsers a new URL when the bytes change.
 async function versionAssets(htmlPath, names) {
@@ -435,6 +443,7 @@ if (process.argv.includes('--pages')) {
     name: 'latex-writing-early-access',
     pages_build_output_dir: './dist',
     compatibility_date: '2026-06-01',
+    compatibility_flags: ['nodejs_compat'],
     d1_databases: [{ binding: 'METRICS', database_name: 'paperharbor-events', database_id: db }],
     vars: { SITE_ORIGIN: siteOrigin, SIGNUPS: form ? 'open' : 'closed', CHECKOUT_PLANS: checkouts.join(',') }
   };
@@ -447,5 +456,8 @@ if (process.argv.includes('--pages')) {
     config.r2_buckets = [{ binding: 'VAULT', bucket_name: bucket }];
     Object.assign(config.vars, { VAULT_ENABLED: '1', VAULT_MODE: vaultMode });
   }
+  if (solo) Object.assign(config.vars, {
+    WAFFO_MODE: solo.mode, WAFFO_STORE_ID: process.env.WAFFO_STORE_ID, WAFFO_PRODUCT_ID: process.env.WAFFO_PRODUCT_ID
+  });
   await writeFile(new URL('./wrangler.json', import.meta.url), JSON.stringify(config, null, 2));
 }

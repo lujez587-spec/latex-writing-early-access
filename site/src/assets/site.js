@@ -22,6 +22,32 @@ const journey = startJourney(isGuide?'guide':'homepage',!!eventsUrl &&
 const {record} = journey;
 let signedInEmail='';
 
+// Transitions belong to the interaction that changed the content. Initial paint is immediate.
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const entrances = new Map();
+function reveal(element, { from = .68, offset = 0 } = {}) {
+  if (!element || motion.matches || !element.animate) return;
+  entrances.get(element)?.cancel();
+  const tokens = getComputedStyle(element);
+  const animation = element.animate([
+    { opacity: from, transform: `translateY(${offset}px)` },
+    { opacity: 1, transform: 'translateY(0)' }
+  ], {
+    duration: parseFloat(tokens.getPropertyValue('--ph-mid')) || 180,
+    easing: tokens.getPropertyValue('--ph-ease').trim() || 'ease-out'
+  });
+  entrances.set(element, animation);
+  const clear = () => {
+    if (entrances.get(element) === animation) entrances.delete(element);
+  };
+  animation.onfinish = animation.oncancel = clear;
+}
+function reduceMotion(event) {
+  if (event.matches) for (const animation of entrances.values()) animation.cancel();
+}
+if (motion.addEventListener) motion.addEventListener('change', reduceMotion);
+else motion.addListener(reduceMotion);
+
 function writerUrl(path) {
   const target = new URL(path,location.href);
   if(isTest) target.searchParams.set('qa','1');
@@ -127,7 +153,7 @@ function handlePricingClick(event) {
     record('payment_link_click',{plan});
     return track('payment_link_click', { plan });
   }
-  if (event.type === 'click' && planField && !form.querySelector('fieldset').disabled) {
+  if (link.hash==='#waitlist' && event.type === 'click' && planField && !form.querySelector('fieldset').disabled) {
     if (form.action===location.origin+'/api/waitlist' && signedInEmail && !form.elements.email.value)
       form.elements.email.value=signedInEmail;
     planField.value = plan;
@@ -149,11 +175,12 @@ if (form) {
   function say(state = '', message = '') {
     status.dataset.state = state;
     status.textContent = message;
+    if (message) reveal(status);
   }
   function invalid(message = '') {
     error.textContent = message;
     email.setAttribute('aria-invalid', String(!!message));
-    if (message) email.focus();
+    if (message) { email.focus(); reveal(error); }
   }
   email.addEventListener('input', () => { invalid(); say(); });
   intent.addEventListener('change',()=>{submitText();say();});
@@ -244,15 +271,15 @@ const toggle = (control, state = control.getAttribute('aria-expanded') !== 'true
   control.setAttribute('aria-expanded', String(state));
 };
 document.addEventListener('click', event => {
-  if (menu.open && (!menu.contains(event.target) || event.target.closest('nav a'))) menu.open = false;
+  if (menu?.open && (!menu.contains(event.target) || event.target.closest('nav a'))) menu.open = false;
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && menu.open) {
+  if (event.key === 'Escape' && menu?.open) {
     menu.open = false;
     menu.querySelector('summary').focus();
   }
 });
-menu.addEventListener('focusout', event => {
+menu?.addEventListener('focusout', event => {
   if (!menu.contains(event.relatedTarget)) menu.open = false;
 });
 
@@ -264,18 +291,24 @@ if (demo) {
     for (const button of buttons) button.setAttribute('aria-pressed', String(current === button));
   };
   for (const file of files) file.addEventListener('click', () => {
+    if (file.getAttribute('aria-pressed') === 'true') return;
     select(files, file);
     for (const view of demo.querySelectorAll('[data-file]')) view.hidden = view.dataset.file !== file.dataset.sample;
+    reveal(demo.querySelector('[data-file]:not([hidden])'));
     demo.querySelector('.download-source').href = './assets/' + file.dataset.sample + '.tex';
     demo.querySelector('.use-template').href = writerUrl('/write/?template='+file.dataset.sample);
     demo.querySelector('.download-pdf').href = './assets/' + file.dataset.sample + '.pdf';
   });
   for (const mode of modes) mode.addEventListener('click', () => {
+    if (mode.getAttribute('aria-pressed') === 'true') return;
     select(modes, mode);
     demo.dataset.view = mode.dataset.mode;
+    const visible = demo.querySelector('[data-file]:not([hidden])');
+    reveal(visible.querySelector(mode.dataset.mode === 'source' ? '.source-pane' : '.output-pane'));
   });
 
   // Copy the exact local file, preserving whitespace, escapes and blank lines.
+  const copyTimers = new WeakMap();
   for (const copy of demo.querySelectorAll('.copy-source')) copy.addEventListener('click', async () => {
     const code = copy.closest('.source-pane').querySelector('.code');
     const text = Array.from(code.children, line => line.textContent).join('\n') + '\n';
@@ -291,7 +324,9 @@ if (demo) {
       selection.addRange(range);
       message.textContent = 'Selected';
     }
-    setTimeout(() => { message.textContent = 'Copy'; }, 2400);
+    reveal(message);
+    clearTimeout(copyTimers.get(copy));
+    copyTimers.set(copy, setTimeout(() => { message.textContent = 'Copy'; }, 2400));
   });
 
   const expand = demo.querySelector('.expand');
@@ -308,12 +343,14 @@ if (demo) {
     expand.setAttribute('aria-label', 'Close expanded sample');
     expand.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5L19 19M5 19L19 5"/></svg>';
     modal.showModal();
+    reveal(demo, { from: .8, offset: 4 });
     expand.focus({ preventScroll: true });
   });
   modal.addEventListener('click', event => { if (event.target === modal) modal.close(); });
   modal.addEventListener('close', () => {
     home.append(demo);
     home.style.minHeight = '';
+    reveal(demo, { from: .85 });
     toggle(expand, false);
     expand.setAttribute('aria-label', 'Expand sample');
     expand.innerHTML = originalIcon;
@@ -328,15 +365,21 @@ if (demo) {
     });
   };
   filter.hidden = false;
-  filter.addEventListener('change', chooseFeature);
+  filter.addEventListener('change', () => {
+    chooseFeature();
+    reveal(document.querySelector('.plan-comparison .comparison'));
+  });
   chooseFeature();
 
   const pricingSwitch = document.querySelector('.plan-switch');
   const categories = pricingSwitch.querySelectorAll('button');
   pricingSwitch.hidden = false;
   categories.forEach((button, index) => button.addEventListener('click', () => {
+    if (button.getAttribute('aria-pressed') === 'true') return;
     select(categories, button);
-    document.querySelector('.plans').classList.toggle('your-server', index === 1);
+    const plans = document.querySelector('.plans');
+    plans.classList.toggle('your-server', index === 1);
+    reveal(plans, { offset: 2 });
   }));
 
   const options = document.querySelectorAll('.hosting-options details');
@@ -382,15 +425,30 @@ if (article) {
     item.append(checkbox, text);
     return checkbox;
   });
+  const reset = progress.querySelector('button');
+  let previous = null;
   function report() {
     const done = items.filter(item => item.checked).length;
+    reset.disabled = !done && !previous;
+    reset.textContent = previous ? 'Undo reset' : 'Reset';
     progress.querySelector('progress').value = done;
     progress.querySelector('span').textContent = done + ' of ' + items.length + ' checked';
   }
-  items.forEach(item => item.addEventListener('change', report));
-  progress.querySelector('button').addEventListener('click', () => {
-    items.forEach(item => { item.checked = false; });
+  items.forEach(item => item.addEventListener('change', () => {
+    previous = null;
     report();
+  }));
+  reset.addEventListener('click', () => {
+    if (previous) {
+      items.forEach((item, index) => { item.checked = previous[index]; });
+      previous = null;
+    } else {
+      previous = items.map(item => item.checked);
+      items.forEach(item => { item.checked = false; });
+    }
+    report();
+    reveal(progress.querySelector('span'));
   });
+  report();
   progress.hidden = false;
 }

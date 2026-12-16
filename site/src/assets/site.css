@@ -255,9 +255,9 @@ input:not([hidden]),select{display:block;width:100%;min-height:49px;padding:10px
   .code>div:before{width:29px}
   .plans{grid-template-columns:repeat(6,1fr);gap:15px}
   .plan{grid-column:span 2;padding:23px}
-  .plan:first-child,.plan:last-child{grid-column:span 3;grid-row:2}
+  .plan[data-hosting=server]{grid-column:span 3;grid-row:2}
   .price strong{font-size:28px}
-  .plan:first-child ul,.plan:last-child ul{display:flex;flex-wrap:wrap;gap:4px 18px}
+  .plan[data-hosting=server] ul{display:flex;flex-wrap:wrap;gap:4px 18px}
   .article-grid{gap:5%;grid-template-columns:205px minmax(0,1fr)}
   .article-hero .lead{max-width:58vw}
   .article-hero h1{font-size:5vw}
@@ -347,9 +347,9 @@ input:not([hidden]),select{display:block;width:100%;min-height:49px;padding:10px
   .plan-comparison tr>:nth-child(2){background:#f9fbff}
   .plans-section{padding:54px 0}
   .plans{grid-template-columns:repeat(2,1fr);margin-top:30px}
-  .plan,.plan:first-child,.plan:last-child{grid-column:auto;grid-row:auto}
+  .plan,.plan[data-hosting=server]{grid-column:auto;grid-row:auto}
   .plan:last-child{grid-column:span 2}
-  .plan:first-child ul,.plan:last-child ul{display:block}
+  .plan[data-hosting=server] ul{display:block}
   .article-grid{padding-top:30px}
   .article-hero{padding:38px 0 60px}
   .article-hero h1{font-size:clamp(39px,6.2vw,48px);max-width:92%}
@@ -425,7 +425,7 @@ input:not([hidden]),select{display:block;width:100%;min-height:49px;padding:10px
   .plan-switch button{font-size:14px;color:var(--text);font-weight:600;flex:1;height:39px;border-radius:7px}
   .plan-switch button[aria-pressed=true]{background:white;color:var(--blue);box-shadow:0 1px 3px #2b456527}
   .plans{display:flex;flex-direction:column;gap:13px;margin-top:16px}
-  .js .plans:not(.your-server) .plan:is(:first-child,:last-child),.js .plans.your-server .plan:not(:first-child,:last-child){display:none}
+  .js .plans:not(.your-server) .plan[data-hosting=server],.js .plans.your-server .plan:not([data-hosting=server]){display:none}
   .plan{padding:18px 19px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 9px}
   .plan h3{font-size:23px}
   .plan-kind{grid-area:1 / 1;font-size:12px}
@@ -492,4 +492,65 @@ input:not([hidden]),select{display:block;width:100%;min-height:49px;padding:10px
   .hero-copy{padding-block:22px 30px}
   .hero-copy .lead{line-height:1.42}
   .button-row{margin-top:16px}
+}
+
+/* Printed pages retain their original appearance inside the preview. */
+@media(prefers-color-scheme:dark){
+  :root{color-scheme:dark;--ink:#edf3ff;--text:#ccd8e9;--muted:#a8bad2;--rule:#344660;--blue:#9dc2ff;--pale:#162235;--surface:#1b2b40}
+  body{background:#101b2b}
+  a:hover{color:#c6dcff}
+  .site-header,.site-footer,.mobile-menu .site-nav,.demo,.skip:focus{background:#152337;border-color:var(--rule)}
+  .brand,.site-nav a,.site-nav .git-link,.lead,.article-date,.article-hero .eyebrow,.article-body{color:var(--ink)}
+  .hero,.article-hero{background:linear-gradient(#192c45,#101b2b)}
+  .hero:before,.article-hero:before,.hero-copy:before,.article-hero .wrap:before{opacity:.12}
+  .demo,.blueprint,.plan,.comparison,.output-pane,.pane-label,.comparison :is(th,td){border-color:var(--rule)}
+  .demo{box-shadow:0 12px 30px -18px #040a14}
+  .button-outline,.plan,.blueprint p,.code,.demo .pane-switch,.waitlist input:not([type=checkbox]),select{background:var(--surface);color:var(--ink);border-color:#536983}
+  .button-outline:hover{background:#273d59;color:var(--blue)}
+  .demo .file-list,.pane-label,.output-pane .pane-label,.comparison thead th,.article-note,.contents a[aria-current],.contents a:hover,.comparison tbody th,.code>div:hover,.code>div.title-line{background:#203148}
+  .pane-label,.file-list>span,.file-list button{color:var(--text)}
+  .file-list{border-color:var(--rule)}
+  .file-list button[aria-pressed=true],.plan-comparison tr>:nth-child(2),.plan-comparison thead tr>:nth-child(2){background:#233c60;color:#cee1ff}
+  .code>div:before{color:#a2b4c9}
+  .code span{color:#d9b6ff}
+  .code i,.test-list input:checked+label strong{color:#8de6cb}
+  .output-pane{background:#101b2b}
+  .plan-switch{background:#253750}
+  .plan-switch button[aria-pressed=true]{background:#344d70;color:white}
+  .plan li:before{border-color:var(--blue)}
+  .plan-featured{border-color:#79a5ff}
+  .demo-head .use-template{color:#18375d}
+  .drawing{background:radial-gradient(#44607e 1px,transparent 1px) center/17px 17px}
+  .drawing svg{stroke:#4c83cd}
+}
+@media(prefers-reduced-motion:no-preference){
+  :is(.button,.demo button,.demo a,.plan-switch button,.check-progress button,.contents a,summary,.intent,.test-list label strong,.site-nav a){
+    transition:color var(--ph-fast,110ms),background-color var(--ph-fast,110ms),border-color var(--ph-fast,110ms),box-shadow var(--ph-fast,110ms),transform var(--ph-fast,110ms) var(--ph-ease,ease-out)
+  }
+  :is(.button,.demo button,.demo a,.plan-switch button,.check-progress button,.menu-toggle):not(:disabled):active{transform:translateY(1px)}
+  .menu-toggle span{transition:transform var(--ph-mid,180ms) var(--ph-ease,ease-out)}
+  details>summary:after{transition:background-size var(--ph-fast,110ms)}
+  .waitlist fieldset{transition:opacity var(--ph-fast,110ms)}
+  /* Intrinsic sizing keeps native disclosure, find-in-page and keyboard behavior. */
+  @supports (interpolate-size:allow-keywords) and selector(details::details-content){
+    :is(.faq-list,.hosting-options) details,.contents-disclosure{interpolate-size:allow-keywords}
+    :is(.faq-list details,.hosting-options details,.contents-disclosure)::details-content{
+      block-size:0;opacity:0;overflow:clip;
+      transition:block-size var(--ph-mid,180ms) var(--ph-ease,ease-out),opacity var(--ph-mid,180ms),content-visibility var(--ph-mid,180ms) allow-discrete
+    }
+    :is(.faq-list details,.hosting-options details,.contents-disclosure)[open]::details-content{block-size:auto;opacity:1}
+  }
+  @starting-style {
+    dialog[open]::backdrop{background-color:transparent}
+    .mobile-menu[open] nav{opacity:0;transform:translateY(-3px)}
+  }
+  dialog[open]::backdrop{transition:background-color var(--ph-mid,180ms)}
+  .mobile-menu nav{transition:opacity var(--ph-mid,180ms),transform var(--ph-mid,180ms)}
+}
+.waitlist button:disabled{cursor:wait}
+#email[aria-invalid=true]{border-color:#ea8d82;box-shadow:0 0 0 1px #ea8d82}
+.form-status[data-state=success],.form-status[data-state=error]{padding-inline-start:11px;border-inline-start:2px solid currentColor}
+.check-progress button:disabled{color:var(--muted);opacity:.72}
+@media(max-width:510px){
+  .plan .solo-note{grid-column:1/-1;margin:0 0 10px}
 }

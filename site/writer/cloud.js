@@ -1,5 +1,6 @@
 import { exportLibrary, readBackup } from './backup.js'
 import { addMissingPapers, listPapers } from './store.js'
+import {soloBilling} from './solo.js'
 import { createKey, loadKey, seal, unseal } from './vault-crypto.js'
 
 const el = id => document.getElementById(id)
@@ -26,10 +27,17 @@ function node(tag, label, css=''){
   return item
 }
 
-export function cloudBackup({owner,user,qa,download,saved,library,refresh,folderChanged}){
+export function cloudBackup({owner,user,qa,download,saved,library,refresh,folderChanged,solo,record}){
   const dialog=el('cloud'), entry=el('cloudOpen')
   let account, key, draftKey, plan, rows=[], preview, pending, timer, dirty=false, automatic=false
   let epoch=0, lastUpload=0, paused='', head
+  async function updateAccess(){
+    const ticket=epoch
+    if(pending)await pending
+    if(ticket===epoch&&dialog.open)await run('Updating cloud access…',reload)
+  }
+  const billing=solo?soloBilling({config:solo,owner,record,changed:updateAccess}):null
+  let route
   let missing=0, damaged=false, previewId
   const message=(value='',error=false)=>{
     text('cloudMessage',value)
@@ -65,6 +73,7 @@ export function cloudBackup({owner,user,qa,download,saved,library,refresh,folder
     pause(reason)
   }
   function stop(){
+    billing?.reset()
     epoch++
     rows=[]
     account=plan=undefined
@@ -89,7 +98,9 @@ export function cloudBackup({owner,user,qa,download,saved,library,refresh,folder
   }
   function toggle(busy){
     dialog.setAttribute('aria-busy',String(busy))
-    for(const button of dialog.querySelectorAll('button:not(.close),input'))button.disabled=busy
+    for(const button of dialog.querySelectorAll('button:not(.close),input')){
+      if(!button.closest('#soloPanel'))button.disabled=busy
+    }
     if(!busy){
       el('cloudNow').disabled=!key&&!el('cloudAck').checked
       el('cloudRestore').disabled=!el('cloudPapers').querySelector('input:checked')
@@ -125,7 +136,7 @@ export function cloudBackup({owner,user,qa,download,saved,library,refresh,folder
     const unlocked=!!key&&!preview
     show('cloudBody',!!(rows.length||plan.active))
     show('cloudFoot',!!(rows.length||plan.active))
-    show('cloudPlans',!plan.active&&!rows.length)
+    show('cloudPlans',!plan.active&&!rows.length&&!billing)
     show('cloudSetup',setup)
     show('cloudLocked',rows.length&&!key)
     show('cloudHistory',rows.length&&unlocked)
@@ -139,7 +150,8 @@ export function cloudBackup({owner,user,qa,download,saved,library,refresh,folder
     show('cloudPreview',!!preview)
     text('cloudLead',!plan.active
       ? rows.length?'Solo access has ended. You can still restore, download or delete your backups.':
-        'Encrypted backup and cross-device recovery are part of Solo, currently by invitation. File backups remain free.'
+        billing?'':
+        'With Solo, you can back up your library and restore it on another device.'
       : preview?'Restore a copy':setup?'Back up all papers and attachments from this browser. You can restore them on another device.':
         !key?'Unlock your backups to restore papers or add a new copy.':
         'Back up all papers and attachments from this browser. Changes on other devices stay separate.')
@@ -157,7 +169,8 @@ export function cloudBackup({owner,user,qa,download,saved,library,refresh,folder
   async function reload(){
     if(!user()?.emailVerified){
       const canVerify=!el('emailSettings').hidden
-      text('cloudLead',canVerify?messages.unverified:'Email verification is required. Try again when verification is available.')
+      const lead=canVerify?messages.unverified:'Email verification is required. Try again when verification is available.'
+      text('cloudLead',billing&&canVerify?'Verify your email to continue to Solo (US$7/month).':lead)
       show('cloudVerify',canVerify)
       return message()
     }
@@ -180,9 +193,10 @@ export function cloudBackup({owner,user,qa,download,saved,library,refresh,folder
     draw()
     message(paused,!!paused)
   }
-  async function open(){
+  async function open(intent){
     if(!owner())return
     if(account&&account!==owner())stop()
+    route=intent
     account=owner()
     el('backups').close()
     dialog.showModal()
@@ -190,14 +204,24 @@ export function cloudBackup({owner,user,qa,download,saved,library,refresh,folder
     if(!dialog.open)return
     for(const id of ['cloudBody','cloudVerify','cloudPlans','cloudFoot'])show(id,false)
     text('cloudLead','')
-    await run('Checking your backups…',reload)
+    const opening=epoch
+    const withBilling=billing&&user()?.emailVerified
+    const status=withBilling?billing.load(intent==='return'):Promise.resolve()
+    // Reconciliation can grant access. Read the vault after that response on return.
+    if(intent==='return'){
+      message()
+      await status
+      if(opening!==epoch||!dialog.open)return
+    }
+    await Promise.all([status,run(withBilling&&intent!=='return'?'':'Checking your backups…',reload)])
   }
   entry.hidden=false
-  entry.onclick=open
-  el('cloudRetry').onclick=open
+  entry.onclick=()=>open()
+  el('cloudRetry').onclick=()=>open(route)
   dialog.querySelector('.close').onclick=()=>dialog.close()
   dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
   dialog.addEventListener('close',()=>{
+    billing?.reset()
     el('cloudKey').value=''
     preview=undefined
     el('cloudPapers').replaceChildren()
@@ -206,7 +230,7 @@ export function cloudBackup({owner,user,qa,download,saved,library,refresh,folder
   })
   el('cloudVerify').onclick=()=>{
     dialog.close()
-    el('security').addEventListener('close',()=>{if(user()?.emailVerified)open()},{once:true})
+    el('security').addEventListener('close',()=>{if(user()?.emailVerified)open(route)},{once:true})
     el('emailSettings').click()
   }
   el('cloudAck').onchange=()=>toggle(false)
@@ -392,5 +416,5 @@ export function cloudBackup({owner,user,qa,download,saved,library,refresh,folder
     show('cloudSee')
   })
   el('cloudSee').onclick=()=>{dialog.close();library()}
-  return {stop,schedule,settle:async()=>{if(pending)await pending}}
+  return {open,stop,schedule,settle:async()=>{if(pending)await pending}}
 }

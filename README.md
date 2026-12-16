@@ -4,7 +4,7 @@
 
 **处于阶段 0，个人写作已开放，团队托管接受候补。** 使用 [浏览器编辑器](docs/browser-writer.zh-CN.md) 免费写 LaTeX。先预览空白稿、模板或自己的文件，点 Open in editor 后注册或登录，马上在原稿上继续写作。编译与草稿都在当前浏览器。横屏平板支持分屏，竖屏可切换源码和 PDF。支持验证邮箱和找回密码。换设备或清理浏览器前，在 **My papers → Backups** 下载所有文稿。当前没有云同步或多人协作。PaperHarbor 与 Overleaf 和 Ayakaleaf 没有隶属关系。
 
-每月 7 美元的 **Solo** 正在[邀请测试加密云备份](docs/solo.zh-CN.md)，支持最近五份备份和换设备选择恢复。默认本地保存，手动开通测试权限，不扣费。
+每月 7 美元的 **Solo** 是当前唯一的订阅方案，提供[加密云备份](docs/solo.zh-CN.md)，保留最近五份，支持换设备选择恢复。Waffo Pancake 商店和商品已创建，正式站隔离沙盒已验收。正式收款待站主配置生产密钥并完成商户审核。
 
 ## 为什么做
 
@@ -28,7 +28,7 @@
 
 1. 在 site 目录用 `npm run accounts` 查看编辑器账号数，用 `npm run signups` 看托管候补。编辑器账号不自动加入候补。登录 Cloudflare，在 D1 的 `paperharbor-waitlist` 中打开 `requests`，按 `live` 和 `waitlist` 筛选。访客邮箱只用于已说明的联系目的。用 `paperharbor-events` 查事件，Web Analytics 查流量。不要把名单或密钥放进 Git。
 2. 门 A 要求 30–50 位有效候补或一笔已核实的真实外部付款。测试提交、重复注册、咨询和点击单列。未达标就复盘搜索词、渠道和目标人群。达标后再评估服务器、邀请内测。私有部署可独立访谈 3–5 家机构，先核实需求。
-3. 激活率达到 20% 且用户主动询问付费后，再接入正式收费。当前未租 VPS，未建设计费系统、移动应用或 Kubernetes 集群。
+3. 共享托管内测激活率达到 20% 且用户主动询问付费后，再评估共享托管收费。当前未租 VPS，未建设移动应用或 Kubernetes 集群。
 
 ## 本地看网站
 
@@ -40,7 +40,7 @@ npm ci && npm test && npm run build
 python3 -m http.server 8315 --bind 127.0.0.1 --directory dist
 ```
 
-[打开本机预览](http://127.0.0.1:8315/)。正式站采用 Cloudflare Pages Direct Upload。候补与统计由 Pages Functions 和两个独立 D1 库提供。表单也支持切换 Formspree。Stripe 只保留可配置的 Payment Link 入口。
+[打开本机预览](http://127.0.0.1:8315/)。正式站采用 Cloudflare Pages Direct Upload。候补与统计由 Pages Functions 和两个独立 D1 库提供。表单也支持切换 Formspree。Solo 从编辑器发起 [Waffo Pancake 托管结账](site/README.md#solo-订阅配置)，由服务端核对支付状态并发放权益。
 
 ## 开源协议和上游
 

@@ -6,7 +6,7 @@ const headerLength = magic.length + ivLength
 const overhead = headerLength + 16
 const maxPlaintext = 16 * 1024 * 1024
 const mime = 'application/octet-stream'
-const keyError = 'Enter the complete PaperHarbor recovery key, including PHK1 and its checksum.'
+const keyError = 'Enter the complete PaperHarbor backup key, including PHK1 and its checksum.'
 const sizeError = 'Encrypted backup supports up to 16 MiB of library data.'
 
 function hex(bytes) {
@@ -35,7 +35,7 @@ export async function loadKey(text) {
   const bytes = Uint8Array.from(compact.slice(4, 68).match(/../g), pair => parseInt(pair, 16))
   try {
     if (await checksum(bytes) !== compact.slice(68)) {
-      throw new Error('The recovery key checksum is incorrect. Check the copied key.')
+      throw new Error('The backup key checksum is incorrect. Check the copied key.')
     }
     return await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt'])
   } finally {
@@ -46,7 +46,7 @@ export async function loadKey(text) {
 function params(key, owner, iv) {
   if (typeof owner !== 'string' || !owner.trim()) throw new Error('Sign in to the account that owns this backup.')
   if (key?.type !== 'secret' || key.algorithm?.name !== 'AES-GCM' || key.algorithm.length !== 256) {
-    throw new Error('Load a valid PaperHarbor recovery key first.')
+    throw new Error('Load a valid PaperHarbor backup key first.')
   }
   const additionalData = encoder.encode(JSON.stringify([format, owner]))
   return { name: 'AES-GCM', iv, tagLength: 128, additionalData }
@@ -71,6 +71,6 @@ export async function unseal(blob, key, owner) {
     const plain = await crypto.subtle.decrypt(algorithm, key, bytes.subarray(headerLength))
     return new Blob([plain], { type: mime })
   } catch {
-    throw new Error('Cannot unlock this backup. Check your account and recovery key, or choose an undamaged backup.')
+    throw new Error('Cannot unlock this backup. Check your account and backup key, or choose an undamaged backup.')
   }
 }
