@@ -1,5 +1,6 @@
 import {buildWriter} from './writer/build.mjs';
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 
 const src = new URL('./src/', import.meta.url);
@@ -379,6 +380,23 @@ if (pvuv) {
     bundle:true,format:'iife',minify:true,define:{__PH_PVUV__:JSON.stringify(pvuv)},outfile:pvWorker});
 } else await rm(pvWorker,{force:true});
 await buildWriter(pvuv);
+// Pages may cache entry scripts for four hours after the HTML has changed.
+// Keep the stable paths, but give browsers a new URL when the bytes change.
+async function versionAssets(htmlPath, names) {
+  const file = new URL(htmlPath, dist);
+  let html = await readFile(file, 'utf8');
+  for (const name of names) {
+    const bytes = await readFile(new URL(name, dist));
+    const version = createHash('sha256').update(bytes).digest('hex').slice(0,12);
+    html = html.replace('/'+name+'"', '/'+name+'?v='+version+'"');
+  }
+  await writeFile(file, html);
+}
+await Promise.all([
+  versionAssets('index.html', ['assets/site.js']),
+  versionAssets(articlePath+'index.html', ['assets/site.js']),
+  versionAssets('write/index.html', ['write/app.js','write/writer.css']),
+]);
 if (siteOrigin === 'https://paperharbor.org') {
   // Never move old /write/ sessions automatically. IndexedDB is origin-scoped.
   await writeFile(new URL('_redirects', dist), [
