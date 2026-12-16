@@ -152,6 +152,10 @@ test('browser migration, recovery, atomic writes, account isolation and repeated
     const fork = copies[0]
     await writePaper({ ...fork, source: 'Edited locally' })
     await writePaper({ ...fork, id: crypto.randomUUID(), version: 0, assets: new Map([['dir/pic.png', Uint8Array.of(10)]]) })
+    const { addMissingPapers, readBackup } = window.storage
+    const before = (await listPapers('owner-A')).length
+    const diff = await addMissingPapers('owner-A', await readBackup(blob), {checkOnly:true})
+    if (diff.count !== 1 || (await listPapers('owner-A')).length !== before) throw Error('unsafe backup comparison')
     const restored = await restoreLibrary('owner-A', blob)
     if (restored.count !== 1 || (await readPaper('owner-A', fork.id)).source !== 'Edited locally') {
       throw Error('must preserve local edits and distinguish different attachments')

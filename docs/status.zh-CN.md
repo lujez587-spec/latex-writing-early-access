@@ -4,6 +4,10 @@
 
 [首页](https://paperharbor.org/) · [2026 指南](https://paperharbor.org/overleaf-alternatives/) · [审查详情](review.zh-CN.md) · [决策门](validation-plan.zh-CN.md)
 
+## Solo 邀请测试
+
+每月 7 美元的 [Solo](solo.zh-CN.md) 增加浏览器加密、云端保留最近五份备份和换设备选择恢复。首页和 FAQ 标明正在测试。未新建套餐或接入支付。下文为各次验收时的历史快照。
+
 ## 首批用户推广版
 
 2026 年 12 月 15 日，Pages 部署 `944b152c`，源码 `c72931c`。已在首页增加 **Preview my file**，提供注册前本机 PDF 预览。方案页增加付费意向确认和选填的获知渠道。编辑器支持下载后反馈。详细口径见[推广与报表说明](first-users.zh-CN.md)。以下其他章节按当时版本保留历史结果。

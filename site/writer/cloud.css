@@ -1,0 +1,53 @@
+#cloudOpen{justify-content:start;text-align:left;background:#f1f6ff;border:1px solid #cbdefc;border-radius:12px;margin:16px 0 4px;gap:13px;padding:13px 14px;width:100%;color:#134bc5;font-size:15px}
+#cloudOpen span{flex:auto}
+#cloudOpen small{display:block;font-size:13px;color:var(--quiet);font-weight:450;margin-top:3px}
+#cloudOpen:hover{background:#e6efff}
+#cloud{max-width:min(476px,calc(100vw - 26px))}
+#cloud .inner{padding:28px 30px}
+#cloud h2{text-align:left;font-size:29px;margin:10px 0;letter-spacing:-.035em}
+#cloud p{font-size:14px;line-height:1.5;color:var(--quiet);text-align:left}
+#cloud .cloudLead{font-size:15px;margin:0}
+.cloudLabel,.cloudRow,.cloudStep,#cloud .cloudFoot,.cloudActions,.cloudCheck{display:flex;align-items:center;gap:9px}
+.cloudLabel{font-size:14px;font-weight:650;color:#1b54bb}
+#cloudBody,#cloudRetry,#cloudPlans,#cloudVerify,#cloudSee{margin-top:17px}
+#cloud .cloudFoot{align-items:flex-start;font-size:13px;margin:19px 0 0;border-top:1px solid var(--line);padding-top:15px}
+.cloudStep{align-items:flex-start;background:var(--pale);border-radius:12px;padding:15px;gap:12px}
+.cloudStep svg{margin-top:3px;color:#1853ce}
+.cloudStep p,#cloudHistory p,#cloudPreview p{margin-top:4px}
+.cloudActions{margin:12px 0;flex-wrap:wrap}
+.cloudActions button{flex:auto;min-height:42px;font-size:14px}
+#cloudReveal{font-size:14px;margin-top:10px}
+#cloudManage{font-size:14px;margin-top:12px}
+#cloudManage summary{cursor:pointer;padding-block:8px;color:var(--quiet)}
+#cloudGuard{background:#fff6e6;padding:12px 15px;border-radius:10px}
+#cloudGuard p{color:#724411}
+#cloudStored .delete{color:#a73219}
+#cloudReveal summary{cursor:pointer;color:#154fb7;width:fit-content}
+#cloudKeyText{display:block;font:13px/1.6 var(--mono);padding:10px;overflow-wrap:anywhere;user-select:all;background:var(--pale);margin-top:6px}
+.cloudCheck{font-size:14px;line-height:1.4;cursor:pointer;margin:10px 0;min-height:32px;overflow-wrap:anywhere}
+#cloud input[type=checkbox]{appearance:auto;width:18px;height:18px;flex:none;margin:0;accent-color:var(--blue)}
+#cloudNow,#cloudRetry,#cloudPlans,#cloudVerify,#cloudSee{width:100%;min-height:44px}
+#cloudMessage:empty{display:none}
+#cloud #cloudMessage{background:#eaf5f3;padding:10px 14px;border-radius:8px;color:#115c50;margin:14px 0 0}
+#cloud #cloudMessage.error{color:#982e14;background:#fff2ea}
+#cloudLocked label{font-size:14px;font-weight:650}
+#cloudKey{margin-top:6px;font-family:var(--mono)}
+.cloudRow{justify-content:space-between;flex-wrap:wrap}
+.cloudRow button{font-size:14px;min-height:38px}
+.cloudRow small{display:block;color:var(--quiet);font-size:13px;font-weight:450;margin-top:3px}
+#cloudHistory{margin-top:12px}
+#cloudRows{margin-top:12px}
+#cloudRows>div{border-top:1px solid var(--line);padding:10px 0 0;margin-top:7px;font-weight:600;font-size:14px}
+#cloudRows details{font-weight:450;padding:4px 0}
+#cloudRows summary{width:fit-content;cursor:pointer;font-size:13px;color:var(--quiet);padding:5px 0}
+#cloudRows .delete{color:#a73219}
+#cloudPapers{overflow:auto;max-height:min(280px,35dvh);margin:12px 0;border-block:1px solid var(--line)}
+#cloudPapers .cloudCheck{min-height:40px;margin:2px 0}
+#showBackup.cloudPaused{color:#a63314}
+@media(max-width:520px){
+ #cloud .inner{padding:22px 18px}
+ #cloud h2{font-size:26px}
+ .cloudStep{padding:12px}
+ .cloudRow button{min-height:42px}
+ #cloudRows .cloudRow{font-size:13px}
+}

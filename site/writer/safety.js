@@ -1,12 +1,13 @@
 import {exportLibrary,restoreLibrary} from './backup.js'
 import {listVersions} from './store.js'
+import {cloudBackup} from './cloud.js'
 const el=id=>document.getElementById(id)
 const set=(node,s)=>{node.textContent=s}
 const readable=e=>e?.name==='Error'?e.message:'Couldn’t access the file. Try again or choose another location.'
 const stamp=updated=>new Date(updated).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'medium'})
 const plural=n=>n===1?'one paper':n+' papers'
 
-export function safety({current,owner,download,saved,restore,library,refresh,menu}){
+export function safety({current,owner,user,qa,download,saved,restore,library,refresh,menu}){
   let automatic, timer, queued=false, task, generation=0, pending=false
   const backups=el('backups'),versions=el('versions'),output=el('backupMessage')
   const button=el('showBackup'),folder=el('folderStatus')
@@ -112,7 +113,7 @@ export function safety({current,owner,download,saved,restore,library,refresh,men
       if(!await saved())return say('Save the current draft before restoring a backup.')
       const result=await restoreLibrary(owner(),file)
       await refresh()
-      if(result.count)schedule()
+      if(result.count){schedule();cloud?.schedule()}
       el('viewRestored').hidden=false
       say(result.count?'Restored '+plural(result.count)+'. Existing papers were kept.':'All papers in this file are already here.')
     }catch(e){say(readable(e))}
@@ -150,5 +151,13 @@ export function safety({current,owner,download,saved,restore,library,refresh,men
       }
     }catch(e){set(msg,readable(e))}
   }
-  return {schedule,settle,stop}
+  const config=__PH_VAULT__
+  const cloud=config&&location.origin===config.origin&&qa===(config.mode==='test')
+    ? cloudBackup({owner,user,qa,download,saved,library,refresh,folderChanged:schedule}) : null
+  if(!cloud)return {schedule,settle,stop}
+  return {
+    schedule(){schedule();cloud.schedule()},
+    async settle(){await Promise.all([settle(),cloud.settle()])},
+    stop(){stop();cloud.stop()}
+  }
 }

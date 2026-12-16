@@ -1,0 +1,66 @@
+<dialog id="cloud" aria-labelledby="cloudTitle">
+  <div class="card inner">
+    <button class="close" aria-label="Close"><i data-icon="x"></i></button>
+    <div class="cloudLabel"><i data-icon="cloud"></i> PaperHarbor Solo</div>
+    <h2 id="cloudTitle">Cloud backup</h2>
+    <p class="cloudLead" id="cloudLead"></p>
+    <p id="cloudMessage" role="status" aria-live="polite"></p>
+    <div id="cloudBody" hidden>
+      <div id="cloudSetup" hidden>
+        <div class="cloudStep">
+          <i data-icon="key-round"></i>
+          <div><strong>Save your backup key</strong>
+            <p>Keep it somewhere safe outside this browser. You’ll need it on other devices. Resetting your password won’t recover this key.</p>
+          </div>
+        </div>
+        <div class="cloudActions">
+          <button class="plain" id="cloudSaveKey"><i data-icon="download"></i>Save key file</button>
+          <button class="plain" id="cloudCopyKey"><i data-icon="copy"></i>Copy key</button>
+        </div>
+        <details id="cloudReveal"><summary>Show backup key</summary><code id="cloudKeyText"></code></details>
+        <label class="cloudCheck"><input type="checkbox" id="cloudAck">I have saved my backup key.</label>
+      </div>
+      <div id="cloudLocked" hidden>
+        <label for="cloudKey">Backup key</label>
+        <input type="password" id="cloudKey" maxlength="256" placeholder="PHK1-…" autocomplete="off" spellcheck="false" autocapitalize="none">
+        <div class="cloudActions">
+          <button id="cloudKeyFile" class="plain"><i data-icon="file-key"></i>Use key file</button>
+          <input id="cloudKeyInput" type="file" hidden>
+          <button id="cloudUnlock" class="primary">Unlock</button>
+        </div>
+        <p>Use the key you saved when you made your first backup. It stays in this tab.</p>
+        <details id="cloudManage"><summary>Manage stored copies without a key</summary>
+          <p>Lost your key? We can’t decrypt your backups. Only delete copies you no longer need.</p>
+          <div id="cloudStored"></div>
+        </details>
+      </div>
+      <div id="cloudGuard" hidden>
+        <p id="cloudGuardText"></p>
+        <button class="inlineLink" id="cloudSwitch">Use this library instead</button>
+      </div>
+      <div id="cloudWrite" hidden>
+        <button class="primary" id="cloudNow"><i data-icon="cloud-upload"></i>Back up now</button>
+        <label class="cloudCheck" id="cloudAutoRow"><input id="cloudAuto" type="checkbox">Back up edits while this tab stays open</label>
+      </div>
+      <div id="cloudHistory" hidden>
+        <div class="cloudRow"><strong>Recent backups</strong><button class="inlineLink" id="cloudLock"><i data-icon="lock"></i>Lock</button></div>
+        <p>Restore adds missing papers and keeps your current drafts.</p>
+        <div id="cloudRows"></div>
+      </div>
+      <div id="cloudPreview" hidden>
+        <strong id="cloudWhen"></strong>
+        <p>Select the papers to restore on this device.</p>
+        <div id="cloudPapers"></div>
+        <div class="cloudActions">
+          <button id="cloudCancel" class="plain">Cancel</button>
+          <button id="cloudRestore" class="primary">Restore selected</button>
+        </div>
+      </div>
+      <button id="cloudSee" class="plain" hidden>See my papers<i data-icon="arrow-right"></i></button>
+    </div>
+    <button class="primary" id="cloudVerify" hidden>Verify email</button>
+    <button class="plain" id="cloudRetry" hidden>Refresh backups</button>
+    <a class="plain" id="cloudPlans" href="/?from=writer#pricing" target="_blank" rel="noopener" data-writer-plans hidden>View plans<i data-icon="arrow-up-right"></i></a>
+    <p class="cloudFoot" id="cloudFoot" hidden><i data-icon="shield-check"></i><span>Encrypted on this device. Up to 16 MiB for all papers and attachments together. Only the latest 5 backups are kept.</span></p>
+  </div>
+</dialog>

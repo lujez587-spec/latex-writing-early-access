@@ -47,6 +47,18 @@ const faqs = [
       'We keep your paper, filename, email and compiler log out of these events. We skip them when you enable Do Not Track or Global Privacy Control. Contact requests are separate.',
   }] : []),
   {
+    question: 'What does Solo back up?',
+    answer: 'Solo is in testing. You choose whether to back up your papers. Your browser encrypts the source files and attachments together before sending them to Cloudflare storage. Each backup can hold up to 16 MiB for the entire library. The five most recent backups are kept. Save your backup key separately. PaperHarbor cannot recover it if you lose it.',
+  },
+  {
+    question: 'Can I restore one paper on another device?',
+    answer: 'In the Solo test, sign in and open My papers → Backups → Cloud backup. Unlock with your backup key and choose the papers to restore. Different versions are added as separate copies. The free editor still lets you download and restore a local backup file.',
+  },
+  {
+    question: 'Does Solo include collaboration yet?',
+    answer: 'Solo is currently testing encrypted backups and recovery. Unlimited hosted projects, four-minute compiles, three to five collaborators and tracked changes are still planned. Joining the waitlist is free.',
+  },
+  {
     question: 'How much does PaperHarbor cost?',
     answer: 'The browser editor is free. We propose free self-hosted software and a free managed plan, $7 per month for Solo, $12 per person per month for Team, and €500–1,500 per year for Private. Joining the waitlist does not commit you to a purchase.',
   },
@@ -287,6 +299,14 @@ async function page(filename, prefix, pageUrl, values = {}) {
 const siteOrigin = originUrl('SITE_URL');
 const formspree = formspreeEndpoint();
 const nativeList = !formspree && process.env.CF_WAITLIST === '1';
+const vaultMode = process.env.VAULT_MODE || 'off';
+const vault = vaultMode !== 'off';
+const bucket = process.env.VAULT_BUCKET || '';
+if (vault && (!nativeList || !siteOrigin || !['invite','test'].includes(vaultMode) ||
+    !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket) ||
+    (vaultMode === 'test') !== ['localhost','127.0.0.1'].includes(new URL(siteOrigin).hostname))) {
+  throw new Error('Solo backup requires LIST, a private VAULT_BUCKET and its HTTPS origin. Use test on loopback or invite on the canonical site.');
+}
 const form = formspree || (nativeList ? '/api/waitlist' : '');
 const analytics = analyticsTag();
 const google = (process.env.GOOGLE_SITE_VERIFICATION || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -328,7 +348,7 @@ const home = await page('index.html', './', homeUrl, {
   PRIVATE_CTA: planCta('private', 'Contact our team'),
   PAYMENT_STATUS: `<p class="payment-status">${offer} ${form ? '' : 'The waitlist and private inquiries are closed.'}</p>`,
   WAITLIST_INTRO: form
-    ? 'Get an email when shared editing opens. For help running PaperHarbor at your lab, choose Private.'
+    ? 'Choose Solo for encrypted backup updates or Team for shared editing. For help running PaperHarbor at your lab, choose Private.'
     : 'Sign-ups are closed. You can compare the proposed plans above.',
   WAITLIST_ACTION: form ? `action="${escapeHtml(form)}"` : '',
   WAITLIST_DISABLED: form ? '' : 'disabled',
@@ -361,7 +381,7 @@ await Promise.all([
 ]);
 await mkdir(new URL(articlePath, dist), { recursive: true });
 await Promise.all([
-  writeFile(new URL('_routes.json', dist), JSON.stringify({ version: 1, include: ['/api/account', metrics && '/api/event', metrics && '/api/journey', nativeList && '/api/waitlist'].filter(Boolean), exclude: [] })),
+  writeFile(new URL('_routes.json', dist), JSON.stringify({ version: 1, include: ['/api/account', vault && '/api/vault', metrics && '/api/event', metrics && '/api/journey', nativeList && '/api/waitlist'].filter(Boolean), exclude: [] })),
   cp(new URL('assets/', src), new URL('assets/', dist), { recursive: true }),
   writeFile(new URL('index.html', dist), home),
   writeFile(new URL('404.html', dist), notFound),
@@ -379,7 +399,7 @@ if (pvuv) {
   await build({entryPoints:['pvuv-worker.js'],absWorkingDir:new URL('.',import.meta.url).pathname,
     bundle:true,format:'iife',minify:true,define:{__PH_PVUV__:JSON.stringify(pvuv)},outfile:pvWorker});
 } else await rm(pvWorker,{force:true});
-await buildWriter(pvuv);
+await buildWriter(pvuv, vault ? {mode:vaultMode, origin:siteOrigin} : null);
 // Pages may cache entry scripts for four hours after the HTML has changed.
 // Keep the stable paths, but give browsers a new URL when the bytes change.
 async function versionAssets(htmlPath, names) {
@@ -422,6 +442,10 @@ if (process.argv.includes('--pages')) {
     const list = process.env.WAITLIST_DB_ID;
     if (!/^[a-f0-9-]{36}$/.test(list || '') || list === db) throw new Error('Configure a separate WAITLIST_DB_ID.');
     config.d1_databases.push({ binding: 'LIST', database_name: 'paperharbor-waitlist', database_id: list });
+  }
+  if (vault) {
+    config.r2_buckets = [{ binding: 'VAULT', bucket_name: bucket }];
+    Object.assign(config.vars, { VAULT_ENABLED: '1', VAULT_MODE: vaultMode });
   }
   await writeFile(new URL('./wrangler.json', import.meta.url), JSON.stringify(config, null, 2));
 }

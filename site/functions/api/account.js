@@ -1,12 +1,10 @@
+import { cookieHash, digest, hex, sessionQuery, validProof } from '../session.js'
 import { accountMailer } from '../account-mail.js'
 
 const sessionSeconds = 7 * 24 * 3600
 const windowSeconds = 600
 const utf8 = new TextEncoder()
-const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('')
 const randomHex = size => hex(crypto.getRandomValues(new Uint8Array(size)))
-const digest = async text => hex(await crypto.subtle.digest('SHA-256', utf8.encode(text)))
-const validProof = /^[0-9a-f]{64}$/
 
 function reply(status, payload, headers = {}) {
   return Response.json({ ok: status < 400, ...payload }, {
@@ -91,17 +89,6 @@ function cookie(name, token, lifetime = sessionSeconds) {
   return { 'Set-Cookie': name + '=' + token + '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=' +
     (token ? lifetime : 0) }
 }
-
-async function cookieHash(request, name) {
-  const token = (request.headers.get('Cookie') || '').split(';').map(s => s.trim())
-    .find(s => s.startsWith(name + '='))?.slice(name.length + 1)
-  return token && validProof.test(token) ? digest(token) : null
-}
-
-const sessionQuery =
-  'SELECT u.id,u.email,u.salt,u.verifier,u.version,a.verified_at,a.recovery_hash IS NOT NULL AS has_key ' +
-  'FROM account_sessions s JOIN account_users u ON u.id=s.user_id ' +
-  'LEFT JOIN account_security a ON a.user_id=u.id WHERE s.token_hash=? AND s.expires_at>? AND u.cohort=?'
 
 function status(user, mailAvailable, key) {
   const payload = {

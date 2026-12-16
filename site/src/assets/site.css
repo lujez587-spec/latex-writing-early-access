@@ -162,6 +162,7 @@ details p{font-size:16px;padding:0 30px 21px 0;margin-top:-6px}
 .plan-button{margin-top:auto;padding:7px 4px;gap:5px;text-align:center;line-height:1.2;min-height:43px}
 .plan-featured{border-color:#235ae0;box-shadow:0 0 0 1px #235ae0,0 9px 28px #2762d419}
 .plan-featured h3,.plan-featured .price strong{color:var(--blue)}
+.solo-note{color:var(--muted);font-size:13px;line-height:1.5;margin:0 0 18px;padding-top:12px;border-top:1px solid var(--rule)}
 .payment-status{text-align:center;margin-top:23px;color:var(--muted)}
 .home-guide{display:flex;align-items:center;justify-content:space-between;gap:6%;padding-block:86px}
 .home-guide .button{flex:none}

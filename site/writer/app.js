@@ -27,7 +27,7 @@ for(const a of all('a[data-writer-plans]')){
 const auth=authDialog(record)
 let editedHere=false
 const updateSecurity=accountTools(()=>account,identity,menu)
-const copies=safety({owner:()=>account?.id,current:()=>paper,download,saved:safeToLeave,
+const copies=safety({owner:()=>account?.id,user:()=>account,qa,current:()=>paper,download,saved:safeToLeave,
   restore:restoreAsCopy,library:openLibrary,refresh:refreshLibrary,menu})
 const oldAddress=location.hostname==='latex-writing-early-access.pages.dev'&&__PUBLIC_ORIGIN__==='https://paperharbor.org'
 if(oldAddress){
@@ -48,6 +48,7 @@ const nameOf=p=>p.source.match(/^[ \t]*\\title\s*\{([^{}\n]{1,160})\}/m)?.[1]?.t
 const titleOf=p=>(p.recovered?'Copy · ':'')+nameOf(p).slice(0,100)
 const loggedIn=()=>!!account?.id
 function identity(user){
+  if(account&&user?.id!==account.id)copies.stop()
   account=user
   updateSecurity(user)
   const signed=loggedIn()

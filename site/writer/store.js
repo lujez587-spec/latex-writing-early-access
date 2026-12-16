@@ -190,12 +190,13 @@ function sameFiles(a, b) {
 // Check duplicates and insert in the same transaction, including when two
 // browser tabs restore simultaneously. Preserve intentional identical copies
 // in the original library by matching each existing paper at most once.
-export function addMissingPapers(owner, papers) {
-  return run(owner, ['drafts', 'files'], 'readwrite', ({ table, on, done }) => {
+export function addMissingPapers(owner, papers, { checkOnly = false } = {}) {
+  return run(owner, ['drafts', 'files'], checkOnly ? 'readonly' : 'readwrite', ({ table, on, done }) => {
     const drafts = table('drafts'), files = table('files')
     const missing = new Set(papers)
     on(drafts.index('byOwner').openCursor(owner), cursor => {
       if (!cursor) {
+        if (checkOnly) return done({ count: missing.size })
         const ids = []
         const updated = Date.now()
         for (const { name, main, source, assets } of missing) {

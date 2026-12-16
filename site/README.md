@@ -2,6 +2,8 @@
 
 静态英文首页和[对比文章](https://paperharbor.org/overleaf-alternatives/)由 Node.js 编译，共用 FAQ 数据源生成可见问题和 JSON-LD。字体本地提供，许可文件随附。Cloudflare Pages Functions 处理编辑器账号、候补报名和事件。
 
+每月 7 美元的 Solo 正在[邀请测试加密云备份](../docs/solo.zh-CN.md)。正式构建使用 VAULT_MODE=invite，VAULT_BUCKET 指向专属私有桶。现有免费文件备份照常可用，候补登记不会授予权限或产生费用。
+
 ## 看页面
 
 在本目录使用 Node.js 22.18+ 和 Python 3。首次检出默认关闭表单、跟踪和付款。静态预览只检查内容与排版，没有 Functions。
