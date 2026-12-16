@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {unzipSync,zipSync} from 'fflate'
 
-export async function buildWriter(){
+export async function buildWriter(pvuv=null){
   const root = fileURLToPath(new URL('../',import.meta.url))
   const target=root+'dist/write/'
   await mkdir(target,{recursive:true})
@@ -42,7 +42,7 @@ export async function buildWriter(){
   const shared={absWorkingDir:root,bundle:true,format:'esm',target:['chrome120','safari17.4','firefox128'],minify:true,legalComments:'eof',metafile:true}
   const results=await Promise.all([
     build({...shared,entryPoints:['writer/app.js'],outdir:target,splitting:true,chunkNames:'chunks/[name]-[hash]',
-      define:{__TEX_ARCHIVES__:JSON.stringify(archives),__STARTERS__:JSON.stringify(seeds),__PUBLIC_ORIGIN__:JSON.stringify(process.env.SITE_URL||''),__PH_EVENTS__:JSON.stringify(process.env.CF_EVENTS==='1')}}),
+      define:{__PH_PVUV__:JSON.stringify(pvuv),__TEX_ARCHIVES__:JSON.stringify(archives),__STARTERS__:JSON.stringify(seeds),__PUBLIC_ORIGIN__:JSON.stringify(process.env.SITE_URL||''),__PH_EVENTS__:JSON.stringify(process.env.CF_EVENTS==='1')}}),
     build({...shared,entryPoints:['writer/engine.js'],outfile:target+'engine.js'}),
   ])
   const packages = new Set(['lucide'])
@@ -61,7 +61,8 @@ export async function buildWriter(){
     if(license)credits.push(await readFile(dir+license,'utf8'))
   }
   await Promise.all([
-    writeFile(target+'index.html',html.replace(/<i data-icon="([a-z0-9-]+)"><\/i>/g,(_,key)=>icons.get(key))),
+    writeFile(target+'index.html',html.replace(/<i data-icon="([a-z0-9-]+)"><\/i>/g,(_,key)=>icons.get(key))
+      .replace('<!-- measurement -->',pvuv?' <a href="/#measurement" target="_blank" rel="noopener noreferrer">Analytics privacy</a>':'')),
     writeFile(target+'credits.txt',credits.join('\n')),
     cp(root+'node_modules/pdfjs-dist/build/pdf.worker.min.mjs',target+'pdf.worker.min.mjs'),
     cp(root+'writer/papers/',target+'papers/',{recursive:true}),

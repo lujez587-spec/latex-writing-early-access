@@ -1,4 +1,5 @@
 import {channels,validCampaign,uuid} from './growth-config.js'
+import {reporter} from './pvuv.js'
 
 // Discard raw input here. Even a mistakenly tagged URL never becomes an analytics field.
 export function attribution(params, referrer, origin) {
@@ -46,6 +47,7 @@ export function allowsMetrics(){
 export function startJourney(entry,configured,test){
   const off={enabled:false,record:async()=>false,fields:()=>({}),passToPlans:()=>{}}
   if(!configured || !allowsMetrics() || !globalThis.crypto?.randomUUID)return off
+  const report=reporter(entry,test,typeof __PH_PVUV__==='undefined'?null:__PH_PVUV__)
   const key='ph-steps-1-'+(test?'qa':'live')
   const transfer=key+'-to-plans'
   const params=new URLSearchParams(location.search)
@@ -82,8 +84,11 @@ export function startJourney(entry,configured,test){
 
   async function send(s,step,plan,value){
     const id=step+'/'+plan
+    // Count a page load even when the session's first visit was on another page.
+    if (step==='visit') report(s,step)
     if(s.seen.includes(id))return true
     s.seen.push(id)
+    if(step!=='visit') report(s,step,plan,step==='open_editor'?value:'')
     const seq=step==='visit'?1:s.seq+1
     s.seq=Math.max(seq,s.seq)
     persist()
@@ -126,5 +131,5 @@ export function startJourney(entry,configured,test){
     }catch{}
   }
   void record('visit')
-  return {enabled:true,record,fields,passToPlans}
+  return {enabled:true,record,fields,passToPlans,readGuide:()=>report(current(),'article_read')}
 }

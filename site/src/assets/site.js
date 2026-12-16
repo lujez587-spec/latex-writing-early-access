@@ -224,6 +224,7 @@ if (article && (tracker || eventsUrl)) {
     window.removeEventListener('resize', captureRead);
     document.removeEventListener('visibilitychange', captureRead);
     track('article_read');
+    journey.readGuide?.();
   }
   window.addEventListener('scroll', captureRead, { passive: true });
   window.addEventListener('resize', captureRead);
@@ -232,6 +233,12 @@ if (article && (tracker || eventsUrl)) {
 }
 
 document.documentElement.classList.add('js');
+function showMeasurement() {
+  const details = document.getElementById('measurement');
+  if (details && location.hash === '#measurement') details.open = true;
+}
+showMeasurement();
+window.addEventListener('hashchange', showMeasurement);
 const menu = document.querySelector('.mobile-menu');
 const toggle = (control, state = control.getAttribute('aria-expanded') !== 'true') => {
   control.setAttribute('aria-expanded', String(state));

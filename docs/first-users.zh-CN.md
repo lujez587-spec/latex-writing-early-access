@@ -30,6 +30,16 @@
 - 表单里的「从哪里知道我们」由用户自选，可以跳过。按本期同一邮箱第一份非空回答统计。自动渠道和自报答案单独展示，微信转发、口头推荐与打开链接的渠道可能不同。
 - 首次下载修改后的 PDF 才展示可关闭的反馈入口。也可在账号菜单选择 Give feedback。反馈选项固定为有帮助、编译、导入、布局或其他，仅在回执成功后确认。失败可重试。若要进一步了解问题，可邀请用户主动联系页面所列邮箱，无需分享论文。
 
+## PVUV.ai 在线漏斗
+
+在 PVUV.ai 的 PaperHarbor 站点打开「漏斗」。使用按顺序、同一会话的统计口径。
+
+1. 注册漏斗从浏览页面开始，依次查看 `start_writing`、`chooser_view`、`open_editor`、`signup_view`、`signup_complete`。从社区直接进入编辑器的访客可能跳过首页按钮，可单看 `chooser_view` 起的转化。
+2. 写作激活依次查看 `editor_ready`、`first_edit`、`pdf_ready`、`pdf_download`。统计修改后的编译和下载点击。
+3. 付费意向依次查看 `pricing_view`、`paid_plan_click`、`paid_intent`。只对 Solo 或 Team 点击额外记录 `paid_plan_click`，勾选价格且后台确认提交后才记意向。切换套餐时按 D1 报表核对同一方案。支付链接点击只在配置正式链接后才记录，付款成功需另行验收。
+
+本站使用 [PVUV 浏览器事件格式](https://github.com/qiayue/pvuv.ai/blob/c303062eef722e188facf229f2d4a6a124ec1ef5/shared/events.ts)，由本地代码生成固定路径、有限渠道及事件属性。编辑器通过单独的统计 Worker 发送，文稿和账号页面不加载第三方跟踪脚本。PVUV 接收网络请求与短期标识，无法据此确认登录身份。本站不写入 PVUV 长期 Cookie，回访和跨设备人数可能与其他报表不同。网络拦截、流量过滤和时区也会影响两个报表的一致性。发版自测带 `?qa=1`，不向 PVUV 发送事件。
+
 ## 在本机读报表
 
 进入 site，使用已登录 Cloudflare 的 Wrangler，执行 [README](../site/README.md#看验证结果) 中的 `npm run funnel`。默认显示正式分组，`--test` 单独查看测试。HTML 是生成时的快照，在浏览器刷新网页不会重新查询。两份报表均不列出邮箱、账号或会话标识，也不会发布到站点。

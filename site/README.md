@@ -60,6 +60,7 @@ npm run report
 | SITE_URL | 正式 HTTPS 源站，不带子路径。用于 canonical、站点地图、robots 和生产环境识别。 |
 | GOOGLE_SITE_VERIFICATION | Google 提供的 HTML 元标记内容。域名迁移期间可用逗号分隔两个验证值。 |
 | CF_EVENTS=1、METRICS_DB_ID | 启用本站计数，绑定名 METRICS。 |
+| PVUV_SITE_ID | 可选的公开站点标识。须同时启用 CF_EVENTS 并填写 SITE_URL。预览域、QA、DNT、GPC 和测试支付构建不发送 PVUV 事件。 |
 | CF_WAITLIST=1、WAITLIST_DB_ID | 绑定独立的名单库 LIST。未配置表单时，网站关闭报名。 |
 | FORMSPREE_ENDPOINT | 选配形如 `https://formspree.io/f/表单ID` 的公开地址。配置后优先于 Cloudflare，隐私说明随之更新。旧名单需单独保存和去重，切换前确认收件箱回执。 |
 | UMAMI_SCRIPT_URL、UMAMI_WEBSITE_ID、UMAMI_HOST_URL | 可选接入 Umami，第三项仅适用于独立收集域。 |

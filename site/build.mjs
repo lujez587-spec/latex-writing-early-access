@@ -5,6 +5,11 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 const src = new URL('./src/', import.meta.url);
 const dist = new URL('./dist/', import.meta.url);
 const articlePath = 'overleaf-alternatives/';
+const pvuvSite = process.env.PVUV_SITE_ID || '';
+if (pvuvSite && (!/^[A-Za-z0-9_-]{6,40}$/.test(pvuvSite) || !process.env.SITE_URL || process.env.CF_EVENTS !== '1')) {
+  throw new Error('PVUV requires the public site ID, a canonical SITE_URL and CF_EVENTS=1.');
+}
+const usePVUV = !!pvuvSite && process.env.CHECKOUT_MODE !== 'test';
 // Send the first headings' glyphs with the styles so titles fit before the first paint.
 const [siteStyles, displayFont] = await Promise.all([
   readFile(new URL('assets/site.css', src), 'utf8'),
@@ -35,7 +40,10 @@ const faqs = [
   },
   ...(process.env.CF_EVENTS==='1' ? [{
     question: 'What does PaperHarbor measure?',
-    answer: 'We count visits, editing steps, PDF results, plan choices and optional feedback. A random visit code links steps for up to 30 minutes of inactivity. These records include a device category and traffic source, never your paper, filename, email or compiler log. We remove step records older than 35 days as new visits arrive. We skip this tracking when your browser sends Do Not Track or Global Privacy Control. We keep contact requests separately.',
+    id: 'measurement',
+    answer: 'We count visits, editing steps, PDF results, plan choices and optional feedback. A random visit code expires after 30 minutes of inactivity. We clear our own step records older than 35 days as new visits arrive. ' +
+      (usePVUV ? 'PVUV.ai also receives page views and key actions with short-lived random IDs, device category and traffic source. It receives your IP address and browser information with each request. We set no PVUV tracking cookies. ' : '') +
+      'We keep your paper, filename, email and compiler log out of these events. We skip them when you enable Do Not Track or Global Privacy Control. Contact requests are separate.',
   }] : []),
   {
     question: 'How much does PaperHarbor cost?',
@@ -102,8 +110,8 @@ function analyticsTag() {
 }
 
 function faqMarkup() {
-  return faqs.map(({ question, answer }) =>
-    `<details><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`,
+  return faqs.map(({ question, answer, id }) =>
+    `<details${id ? ' id="'+id+'"' : ''}><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`,
   ).join('\n          ');
 }
 
@@ -286,6 +294,7 @@ const verification = google.map(s => `<meta name="google-site-verification" cont
 const metrics = process.env.CF_EVENTS === '1' ? '<meta name="event-endpoint" content="/api/event">' : '';
 const links = { 'hosted-free': checkout('FREE'), solo: checkout('SOLO'), team: checkout('TEAM') };
 const checkouts = Object.keys(links).filter(key => links[key]);
+const pvuv = usePVUV ? {site:pvuvSite,origin:siteOrigin,checkout:checkouts} : null;
 const terms = httpsUrl('EARLY_ACCESS_TERMS');
 if ((links.solo || links.team) && !terms) throw new Error('Provide EARLY_ACCESS_TERMS for the one-time offer, delivery, contact and refunds.');
 const offer = terms && (links.solo || links.team)
@@ -362,8 +371,14 @@ await Promise.all([
     : rm(new URL('sitemap.xml', dist), { force: true }),
 ]);
 await build({entryPoints:[new URL('assets/site.js',src).pathname],bundle:true,format:'iife',minify:true,
+  define:{__PH_PVUV__:JSON.stringify(pvuv)},
   target:['chrome110','safari16','firefox115'],outfile:new URL('assets/site.js',dist).pathname});
-await buildWriter();
+const pvWorker = new URL('assets/pvuv-worker.js',dist).pathname;
+if (pvuv) {
+  await build({entryPoints:['pvuv-worker.js'],absWorkingDir:new URL('.',import.meta.url).pathname,
+    bundle:true,format:'iife',minify:true,define:{__PH_PVUV__:JSON.stringify(pvuv)},outfile:pvWorker});
+} else await rm(pvWorker,{force:true});
+await buildWriter(pvuv);
 if (siteOrigin === 'https://paperharbor.org') {
   // Never move old /write/ sessions automatically. IndexedDB is origin-scoped.
   await writeFile(new URL('_redirects', dist), [

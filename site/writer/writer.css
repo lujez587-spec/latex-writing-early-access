@@ -146,6 +146,8 @@ input:focus{outline:0;border-color:#2867e5;box-shadow:0 0 0 3px #2166ec1c}
 #flip{color:var(--blue);padding:3px}
 .inner .fine{border-top:1px solid #e0e8f2;padding-top:15px;justify-content:center;gap:7px;font-size:13px}
 .fine svg{width:16px}
+.inner .fine a{color:inherit;white-space:nowrap;text-underline-offset:2px}
+.inner .fine:has(a){flex-wrap:wrap}
 #library{max-width:min(500px,calc(100vw - 28px))}
 #library .inner{padding-top:38px}
 #items{margin:22px 0;max-height:45dvh;overflow:auto}

@@ -14,3 +14,7 @@
   Content-Security-Policy: default-src 'none'; connect-src 'none'
 /write/pdf.worker.min.mjs
   Cache-Control: public, max-age=86400, must-revalidate
+/assets/pvuv-worker.js
+  Referrer-Policy: no-referrer
+  Content-Security-Policy: default-src 'none'; connect-src https://in.pvuv.ai/in
+  X-Content-Type-Options: nosniff
