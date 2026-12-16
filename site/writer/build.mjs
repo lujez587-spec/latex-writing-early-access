@@ -56,8 +56,12 @@ export async function buildWriter(pvuv=null,vault=null){
   ])
   const packages = new Set(['lucide'])
   for(const output of results) for(const path of Object.keys(output.metafile.inputs)){
-    const name=path.match(/^node_modules\/((?:@[^/]+\/)?[^/]+)\//)?.[1]
+    // esbuild resolves linked dependencies outside the isolated release tree.
+    const name=path.match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)\//)?.[1]
     if(name)packages.add(name)
+  }
+  for(const required of ['@codemirror/view','@lsd-cat/tstex','pdfjs-dist','fflate']){
+    if(!packages.has(required))throw Error('Cannot generate complete editor credits for '+required)
   }
   const credits=['PaperHarbor · Browser editor','AGPL-3.0 · Source code and build instructions',prefix,
     '', 'LaTeX engine and resources','https://github.com/lsd-cat/tstex/tree/5f4a3178d00229ae2ea1f976e7659a09b9b7aaac',
