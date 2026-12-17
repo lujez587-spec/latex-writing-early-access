@@ -271,9 +271,9 @@ function planCta(key, label) {
     return `<a class="${classes}" href="${escapeHtml(link.href)}" data-price="${key}" data-payment="${key}" target="_blank" rel="noopener noreferrer">${test}${button} <span aria-hidden="true">↗</span></a>`;
   }
   if (!form) return '<span class="plan-button">Coming soon</span>';
-  const soloTarget = featured && selling ? ' data-solo-target="/write/?solo=start"' : '';
+  const href = featured && selling ? '/write/?solo=start' : '#waitlist';
   const arrow = featured ? ' <span aria-hidden="true">→</span>' : '';
-  return `<a class="${classes}" href="#waitlist" data-price="${key}"${soloTarget}>${label}${arrow}</a>`;
+  return `<a class="${classes}" href="${href}" data-price="${key}">${label}${arrow}</a>`;
 }
 
 async function page(filename, prefix, pageUrl, values = {}) {
@@ -340,7 +340,7 @@ const home = await page('index.html', './', homeUrl, {
   DEMO: await demoMarkup(),
   FAQ_LIST: faqMarkup(),
   FAQ_SCHEMA: faqSchema(),
-  SOLO_CTA: planCta('solo', 'Notify me'),
+  SOLO_CTA: planCta('solo', selling ? 'Get Solo' : 'Notify me'),
   TEAM_CTA: planCta('team', 'Join Team waitlist'),
   PRIVATE_CTA: planCta('private', 'Contact our team'),
   PAYMENT_STATUS: offer ? `<p class="payment-status">${offer}</p>` : '',

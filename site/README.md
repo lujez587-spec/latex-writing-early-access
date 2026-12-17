@@ -70,7 +70,7 @@ npm run report
 
 ## Solo 订阅配置
 
-首页的 Free 直接进入浏览器写作，免费自托管单列说明。Solo 默认提供免登录的邮件登记。正式站通过 `/api/subscription?availability=1` 检查 Waffo 的门店收款权限 `prodEnabled`、正式回调、商品和 7 美元月价。通过后显示 Get Solo。结果最多缓存 60 秒，每次新建结账会话都会重新检查。未获批或检查失败时不新建结账会话，已有订阅仍可管理。生产密钥可在审核期间添加，写入 Pages Secrets 后须重新部署。商店获批后刷新页面即可，无需再次发布。
+首页的 Free 直接进入浏览器写作，免费自托管单列说明。正式站的 Solo 按钮固定显示 Get Solo，点击进入 `/write/?solo=start`。尚未开放收款时，访客可选择免登录登记邮件通知。正式站通过 `/api/subscription?availability=1` 检查 Waffo 的门店收款权限 `prodEnabled`、正式回调、商品和 7 美元月价。结果最多缓存 60 秒，每次新建结账会话都会重新检查。未获批或检查失败时不新建结账会话，已有订阅仍可管理。生产密钥可在审核期间添加，写入 Pages Secrets 后须重新部署。商店获批后刷新页面即可，无需再次发布。
 
 1. 在名单库 `LIST` 先应用 `analytics/accounts.sql` 和 `analytics/vault.sql`，再应用 `analytics/subscription.sql`。
 2. 正式构建设置 `SITE_URL=https://paperharbor.org`、`VAULT_MODE=invite`、私有 `VAULT_BUCKET`、`WAFFO_MODE=prod`、`WAFFO_STORE_ID` 和 `WAFFO_PRODUCT_ID`。由站主在 Pages Secrets 配置 `WAFFO_MERCHANT_ID` 和 `WAFFO_PRIVATE_KEY`，并在 Pancake 勾选确认、提交商户审核。正式收款须等密钥齐备且商户获批。

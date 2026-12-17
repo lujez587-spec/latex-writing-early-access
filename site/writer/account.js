@@ -47,10 +47,18 @@ export function authDialog(record=()=>{}){
     if(solo.route==='return')return 'Log in with the account you used at checkout.'
     if(solo.info?.checkout===false){
       if(!solo.info.canNotify)return 'Questions about Solo? Contact hello@paperharbor.org.'
-      const start=intent==='register'?'Create a free account':'Log in'
-      return start+' to request an email when checkout opens. No charge.'
+      return 'Solo checkout isn’t available yet.'
     }
     return intent==='register'?'Create your account to review Solo before paying.':'Log in to add encrypted cloud backup.'
+  }
+  function showSoloIntro(){
+    label('subtitle',soloIntro())
+    if(solo.route==='start'&&solo.info?.checkout===false&&solo.info.canNotify){
+      const link=document.createElement('a')
+      link.href='/?plan=solo#waitlist'
+      link.textContent='Email me when it opens'
+      el('subtitle').append(document.createElement('br'),link)
+    }
   }
   function reset(){
     error.textContent=''
@@ -67,7 +75,8 @@ export function authDialog(record=()=>{}){
     reset()
     const forSolo=solo&&(login||create)
     label('dialogTitle',forSolo&&login?'PaperHarbor Solo':login?'Welcome back':create?'Create your free account':ask?'Reset your password':'Set a new password')
-    label('subtitle',forSolo?soloIntro():login?(go?'Log in to open this paper.':'Open drafts saved in this browser.'):
+    if(forSolo)showSoloIntro()
+    else label('subtitle',login?(go?'Log in to open this paper.':'Open drafts saved in this browser.'):
       create?(go?'Your paper is ready. Sign up to start editing.':'Sign up to start writing in this browser.'):
       ask?'We’ll email a code if this address has an account.':
       key?'Use the recovery key you saved for this account.':
@@ -177,7 +186,7 @@ export function authDialog(record=()=>{}){
     context?.offer?.then(info=>{
       if(solo!==context||!dialog.open)return
       solo.info=info
-      if(intent==='login'||intent==='register')label('subtitle',soloIntro())
+      if(intent==='login'||intent==='register')showSoloIntro()
     })
     reveal(pass,false)
     paint(mode)

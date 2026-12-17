@@ -109,12 +109,12 @@ const label = form?.querySelector('[data-submit-label]');
 const intent = form?.elements.namedItem('intent');
 const prices = {solo:'$7/month for Solo', team:'$12 per person each month for Team'};
 const isPrivate = () => planField?.value === 'private';
-// A production build can precede live billing. Leave the email form usable
-// until the first-party availability check confirms checkout for this visit.
-const soloLink = document.querySelector('[data-solo-target]');
-if (soloLink && !isTest && form) {
+// The Solo button always opens the subscription flow on the live site.
+// Availability only affects the separate email signup form.
+const soloLink = document.querySelector('a[data-price="solo"]');
+if (soloLink && form && soloLink.pathname === '/write/' && isTest) soloLink.href='#waitlist';
+if (soloLink && form && soloLink.pathname === '/write/' && !isTest) {
   const soloOption = planField.querySelector('option[value="solo"]');
-  const notifyLabel = soloLink.firstChild.textContent;
   window.addEventListener('pageshow', async () => {
     try {
       const response = await fetch('/api/subscription?availability=1', {
@@ -123,11 +123,8 @@ if (soloLink && !isTest && form) {
       if (!response.ok) return;
       const state = await response.json();
       if (!state.ok) return;
-      const ready = state.checkout === true;
-      soloLink.href = ready ? soloLink.dataset.soloTarget : '#waitlist';
-      soloLink.firstChild.textContent = ready ? 'Get Solo ' : notifyLabel;
       // Don't discard a visitor’s in-progress request on back navigation.
-      soloOption.hidden = ready && planField.value !== 'solo';
+      soloOption.hidden = state.checkout === true && planField.value !== 'solo';
     } catch { /* A failed readiness check leaves the plain signup link intact. */ }
   });
 }
@@ -218,6 +215,9 @@ if (form) {
   intent.addEventListener('change',()=>{submitText();say();});
   form.elements.heard_from.addEventListener('change',()=>say());
   planField.addEventListener('change', () => { reflectPlan(); say(); });
+  if (params.get('plan') === 'solo' && location.hash === '#waitlist' && !planField.value) {
+    planField.value = 'solo';
+  }
   reflectPlan();
 
   form.addEventListener('submit', async event => {

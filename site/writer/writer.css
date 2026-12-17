@@ -163,6 +163,7 @@ dialog:not([open]),dialog:not([open])::backdrop{pointer-events:none}
 .close{position:absolute;right:12px;top:12px;width:34px;height:34px;border-radius:50%;background:#ffffffdc;color:#253c61;box-shadow:0 1px 5px #25334a16}
 .inner{padding:24px 31px}
 .inner>p{text-align:center;margin-top:5px;font-size:15px;line-height:1.48;color:var(--quiet)}
+#subtitle a{color:var(--blue);text-underline-offset:3px}
 #credentials{margin-top:21px}
 #credentials label{display:block;font-size:14px;font-weight:650;margin:14px 0 5px}
 .secret{position:relative}
