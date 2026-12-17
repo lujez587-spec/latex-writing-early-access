@@ -40,11 +40,13 @@ export function gateway(env) {
 // Pancake scopes storeWebhooks by key. Check its testMode even for empty results.
 // The checkout reference comes only from our signed create-session call. Unlike
 // an email address it cannot be selected or changed by the customer.
-const lookup = `query Solo($store: String!, $ref: String!, $checkout: Boolean!) {
-  store(id: $store) { id storeWebhooks { channel url testMode events } }
+const offerFields = `
+  store(id: $store) { id prodEnabled storeWebhooks { channel url testMode events } }
   subscriptionProducts(storeId: $store) @include(if: $checkout) {
     id status billingPeriod prices { currency priceInfo { amount } }
-  }
+  }`
+const lookup = `query Solo($store: String!, $ref: String!, $checkout: Boolean!) {
+  ${offerFields}
   subscriptionOrders(storeId: $store, limit: 10, filter: {
     orderMerchantExternalId: { eq: $ref }, status: { in: ["active","canceling","past_due"] }
   }) {
@@ -78,15 +80,12 @@ function paid(charge) {
   return cents(price.total) > refunded
 }
 
-async function lookupPlan(client, env, row, checkout) {
-  const { data, errors } = await client.graphql.query({
-    query: lookup, variables: { store: env.WAFFO_STORE_ID, ref: row.reference, checkout }
-  })
-  if (errors?.length || data?.store?.id !== env.WAFFO_STORE_ID ||
-      !Array.isArray(data.subscriptionOrders) || data.subscriptionOrders.length >= 10) throw Error('lookup')
+function checkStore(data, env, checkout) {
+  if (data?.store?.id !== env.WAFFO_STORE_ID) throw Error('store')
   const hooks = data.store.storeWebhooks.filter(h => h.testMode === (env.WAFFO_MODE === 'test'))
   if (!hooks.length) throw Error('environment')
   if (checkout) {
+    if (env.WAFFO_MODE === 'prod' && data.store.prodEnabled !== true) throw Error('not_approved')
     const events = hooks.filter(h => h.channel === 'http' && h.url === env.SITE_ORIGIN + '/api/waffo')
       .flatMap(h => h.events)
     const product = data.subscriptionProducts.find(p => p.id === env.WAFFO_PRODUCT_ID)
@@ -94,6 +93,46 @@ async function lookupPlan(client, env, row, checkout) {
         product.billingPeriod !== 'monthly' ||
         !product.prices.some(p => usd(p.currency) && seven(p.priceInfo?.amount))) throw Error('configuration')
   }
+}
+
+// Never request buyer or order data for the public pricing page. Cache only
+// the boolean, never a signed request, a promise or an SDK client.
+const readiness = new WeakMap()
+const offerQuery = `query SoloOffer($store: String!, $checkout: Boolean!) { ${offerFields} }`
+export async function checkoutReady(env, scope) {
+  if (!scope) return false
+  if (env.WAFFO_MODE === 'test') return true // billingScope has checked the fixture
+  const cached = readiness.get(env)
+  if (cached?.scope === scope && cached.until > Date.now()) return cached.ready
+  let ready = false
+  let outcome = 'unavailable'
+  try {
+    const {data, errors} = await gateway(env).graphql.query({
+      query: offerQuery, variables: {store: env.WAFFO_STORE_ID, checkout: true}
+    })
+    if (!errors?.length) {
+      checkStore(data, env, true)
+      ready = true
+      outcome = 'ready'
+    }
+  } catch (error) {
+    if (error?.message === 'not_approved') outcome = 'pending_review'
+  }
+  // Keep gateway errors and identifiers out of logs and public responses.
+  console.info('PaperHarbor Solo eligibility', outcome)
+  readiness.set(env, {scope, ready, until: Date.now() + 60000})
+  return ready
+}
+
+async function lookupPlan(client, env, row, checkout) {
+  const { data, errors } = await client.graphql.query({
+    query: lookup, variables: { store: env.WAFFO_STORE_ID, ref: row.reference, checkout }
+  })
+  if (errors?.length || !Array.isArray(data?.subscriptionOrders) ||
+      data.subscriptionOrders.length >= 10) throw Error('lookup')
+  // Never let a cached positive result authorize a checkout. Subscription
+  // management and existing paid access remain independent of new sales.
+  checkStore(data, env, checkout)
 
   let managed = 0, until = 0, payment = null
   for (const order of data.subscriptionOrders) {

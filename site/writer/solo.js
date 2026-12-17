@@ -7,9 +7,10 @@ export function paymentUrl(value){
   if(url.protocol!=='https:'||url.origin!==provider||url.username||url.password)throw Error('unavailable')
   return url.href
 }
-export async function subscription(owner,action,signal){
+export async function subscription(owner,action,signal,mode){
   const timeout=AbortSignal.timeout(25000)
   const headers={'X-PaperHarbor-Owner':owner}
+  if(action==='checkout')headers['X-PaperHarbor-Billing-Mode']=mode
   if(action)headers['Content-Type']='application/json'
   const res=await fetch('/api/subscription',{method:action?'POST':'GET',headers,
     body:action?JSON.stringify({action}):undefined,credentials:'same-origin',redirect:'error',
@@ -19,6 +20,7 @@ export async function subscription(owner,action,signal){
   return data
 }
 const errors={
+  billing_changed:'Billing settings have changed. Save your work and reload before checking out.',
   checkout_pending:'A recent checkout is still pending. Use the billing tab if it opened, or try again in a few minutes.',
   already_subscribed:'This account already has a subscription. Check your status below.',
   rate_limited:'Wait a few seconds, then try again.',
@@ -195,7 +197,7 @@ export function soloBilling({config,owner,record,changed}){
       tab=window.open('about:blank','_blank')
       if(tab){tab.opener=null;tab.document.title='PaperHarbor';tab.document.body.textContent=el('soloMessage').textContent}
       checkAfter=Date.now()+5000
-      const data=await subscription(id,kind,session.signal)
+      const data=await subscription(id,kind,session.signal,config.mode)
       if(!valid(ticket,id)){tab?.close();return}
       const href=paymentUrl(data.url)
       if(!tab||tab.closed){

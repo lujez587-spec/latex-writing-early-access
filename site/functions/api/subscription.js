@@ -1,6 +1,6 @@
 import { member } from '../member.js'
 import { access, billingScope } from '../access.js'
-import { gateway, hostedLink, rawBody, reconcile, subscription } from '../pancake.js'
+import { checkoutReady, gateway, hostedLink, rawBody, reconcile, subscription } from '../pancake.js'
 
 const headers = {
   'Cache-Control': 'private, no-store',
@@ -20,9 +20,9 @@ async function handle({ request, env }) {
     return fail(403, 'forbidden')
   }
   // Explain the next step before asking a visitor to create an account.
-  // This public check never reads an account, an order or the gateway.
+  // Expose only availability, without reading any account or order.
   if (get && new URL(request.url).search === '?availability=1') {
-    const checkout = env.WAFFO_MODE === 'prod' && !!billingScope(env)
+    const checkout = env.WAFFO_MODE === 'prod' && await checkoutReady(env, billingScope(env))
     return ok({ checkout, canNotify: !checkout && env.SIGNUPS === 'open' })
   }
   const user = await member(request, env)
@@ -30,13 +30,14 @@ async function handle({ request, env }) {
   if (!user.emailVerified) return fail(403, 'unverified')
   if (request.headers.get('X-PaperHarbor-Owner') !== user.id) return fail(403, 'owner_mismatch')
   const scope = billingScope(env, user)
-  const notificationsOpen = !scope && user.cohort === 'live' && env.SIGNUPS === 'open' &&
+  const notificationsOpen = user.cohort === 'live' && env.SIGNUPS === 'open' &&
     env.SITE_ORIGIN === 'https://paperharbor.org'
   const status = async () => {
     const state = await access(env, user)
-    const row = scope && !state.active && !state.managed ? await subscription(env.LIST, scope, user.id) : null
+    const available = state.managed || (!state.active && await checkoutReady(env, scope))
+    const row = available && !state.managed ? await subscription(env.LIST, scope, user.id) : null
     const checkoutUntil = row?.checkout_until > Math.floor(Date.now()/1000) ? row.checkout_until : 0
-    return ok({ available: !!scope, canNotify: notificationsOpen && !state.active && !state.managed, checkoutUntil, ...state })
+    return ok({ available, canNotify: notificationsOpen && !available && !state.active, checkoutUntil, ...state })
   }
   if (get) return status()
   if (!/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type') || '')) return fail(400, 'invalid_input')
@@ -53,7 +54,8 @@ async function handle({ request, env }) {
 
   const db = env.LIST
   if (action === 'notify') {
-    if (!notificationsOpen || (await access(env,user)).active) {
+    const state = await access(env, user)
+    if (!notificationsOpen || state.active || state.managed || await checkoutReady(env,scope)) {
       return fail(409, 'unavailable')
     }
     // Resolve the address server-side. Never subscribe a browser-supplied email.
@@ -70,6 +72,8 @@ async function handle({ request, env }) {
   if (!scope) return fail(503, 'unavailable')
   const checkout = action === 'checkout'
   if (checkout) {
+    if (request.headers.get('X-PaperHarbor-Billing-Mode') !== env.WAFFO_MODE) return fail(409, 'billing_changed')
+    if (!await checkoutReady(env,scope)) return fail(503, 'unavailable')
     await db.prepare('INSERT INTO solo_subscriptions(scope,user_id,buyer,reference) VALUES(?,?,?,?) ' +
       'ON CONFLICT(scope,user_id) DO NOTHING').bind(scope, user.id, crypto.randomUUID(), crypto.randomUUID()).run()
   }

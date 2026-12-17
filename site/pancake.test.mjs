@@ -86,7 +86,7 @@ function setup(t) {
     const request = new Request(origin + '/api/subscription?solo=return', {
       method: action ? 'POST' : 'GET',
       headers: { Origin: origin, 'X-PaperHarbor-Owner': owner, Cookie: '__Host-ph-live=' + cookie,
-        'Content-Type': 'application/json', ...headers },
+        'Content-Type': 'application/json', 'X-PaperHarbor-Billing-Mode': env.WAFFO_MODE, ...headers },
       body: action ? JSON.stringify(typeof action === 'string' ? { action } : action) : undefined
     })
     const result = await subscribe({ request, env })
@@ -118,15 +118,80 @@ function setup(t) {
 }
 
 test('The guest offer only exposes readiness, never sandbox access or account data', async t => {
-  const {env}=setup(t)
+  const {env,remote,calls}=setup(t)
   const read=async()=> (await subscribe({env,request:new Request(origin+'/api/subscription?availability=1')})).json()
   assert.deepEqual(await read(),{ok:true,checkout:false,canNotify:false})
   env.WAFFO_MODE='prod'
   env.SIGNUPS='open'
+  remote.store.storeWebhooks[0].testMode=false
+  remote.store.prodEnabled=true
   assert.deepEqual(await read(),{ok:true,checkout:true,canNotify:false})
+  assert.equal(calls.length,1)
+  assert.match(calls[0].body.query,/prodEnabled/)
+  assert.doesNotMatch(calls[0].body.query,/subscriptionOrders|buyer/)
   delete env.WAFFO_PRIVATE_KEY
   assert.deepEqual(await read(),{ok:true,checkout:false,canNotify:true})
   assert.equal((await subscribe({env,request:new Request(origin+'/api/subscription')})).status,401)
+})
+
+test('Unapproved production store accepts notification signup but never reserves or opens checkout',async t=>{
+  const {env,remote,call,calls,row}=setup(t)
+  env.WAFFO_MODE='prod'
+  env.SIGNUPS='open'
+  remote.store.prodEnabled=false
+  remote.store.storeWebhooks[0].testMode=false
+  const request=new Request(origin+'/api/subscription?availability=1')
+  assert.deepEqual(await (await subscribe({env,request})).json(),{ok:true,checkout:false,canNotify:true})
+  const state=await call()
+  assert.equal(state.available,false)
+  assert.equal(state.canNotify,true)
+  assert.equal((await call('notify')).notified,true)
+  assert.equal((await call('checkout')).status,503)
+  assert.equal(row(),undefined)
+  assert.deepEqual(calls.map(c=>c.path),['/v1/graphql'])
+})
+
+test('Production approval changes are picked up after a minute without redeploying or changing the key',async t=>{
+  const {env,remote,calls,call}=setup(t)
+  env.WAFFO_MODE='prod'
+  remote.store.storeWebhooks[0].testMode=false
+  remote.store.prodEnabled=false
+  t.mock.timers.enable({apis:['Date'],now:Date.now()})
+  assert.equal((await call()).available,false)
+  remote.store.prodEnabled=true
+  t.mock.timers.tick(61000)
+  assert.equal((await call()).available,true)
+  assert.equal((await call('checkout')).status,200)
+  assert.equal(calls.filter(c=>c.path.endsWith('/create-session')).length,1)
+})
+
+test('Stale sandbox clients and revoked production approval cannot create real checkouts',async t=>{
+  const {env,remote,calls,call,row}=setup(t)
+  env.WAFFO_MODE='prod'
+  remote.store.prodEnabled=true
+  remote.store.storeWebhooks[0].testMode=false
+  for(const mode of ['test',''])assert.equal((await call('checkout',{'X-PaperHarbor-Billing-Mode':mode})).error,'billing_changed')
+  assert.equal(row(),undefined)
+  assert.equal((await call()).available,true)
+  remote.store.prodEnabled=false
+  assert.equal((await call('checkout')).status,503)
+  assert.ok(calls.every(c=>c.path==='/v1/graphql'))
+  assert.equal(row().checkout_until,0)
+})
+
+test('Pausing new sales preserves a paid term and the buyer portal',async t=>{
+  const {env,remote,call,activate,unlock}=setup(t)
+  env.WAFFO_MODE='prod'
+  remote.store.prodEnabled=true
+  remote.store.storeWebhooks[0].testMode=false
+  assert.equal((await call('checkout')).status,200)
+  activate()
+  remote.store.prodEnabled=false
+  unlock()
+  const state=await call('refresh')
+  assert.ok(state.active && state.managed && state.available)
+  unlock()
+  assert.equal((await call('portal')).status,200)
 })
 
 test('Notification is explicit, idempotent and can only use the verified account email while billing is unavailable', async t => {

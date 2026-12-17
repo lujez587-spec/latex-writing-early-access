@@ -4,11 +4,11 @@
 
 [首页](https://paperharbor.org/) · [2026 指南](https://paperharbor.org/overleaf-alternatives/) · [审查详情](review.zh-CN.md) · [决策门](validation-plan.zh-CN.md)
 
-## 2026 年 12 月 16 日 Solo 订阅状态
+## 2026 年 12 月 17 日 Solo 订阅状态
 
 每月 7 美元的 [Solo](solo.zh-CN.md) 是当前唯一的订阅方案。Waffo Pancake 商店和商品已创建。正式域名隔离沙盒已通过平台通知开通、模拟续费、私有 R2 云备份和恢复验收。平板尺寸视口恢复了文稿和附件，并重新编译出 PDF。沙盒未发生真实扣款。
 
-正式构建用 `WAFFO_MODE=prod` 和 `VAULT_MODE=invite`。站主负责配置生产密钥、在 Pancake 勾选确认并提交商户审核。缺密钥时，符合条件的已验证账号可主动登记开通通知。正式收款须等密钥齐备且商户获批。其余章节为各次验收时的历史快照。
+正式构建用 `WAFFO_MODE=prod` 和 `VAULT_MODE=invite`。正式密钥的签名查询已核对 7 美元月付商品和回调地址。站主亲自在 Pancake 勾选确认并提交商户审核。网站确认商户获批、价格、商品与回调全部匹配后才允许新购，此前可登记开通通知。本次未进行真实扣款。其余章节为各次验收时的历史快照。
 
 ## 2026 年 12 月 16 日复验
 
