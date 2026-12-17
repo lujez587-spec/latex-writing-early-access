@@ -66,7 +66,7 @@ const faqs = [
   },
   {
     question: 'How much does PaperHarbor cost?',
-    answer: selling ? 'The browser editor is free. Solo costs US$7 per month and renews automatically. Cancel in Backups → Cloud backup → Manage subscription to stop the next renewal. Access lasts through your paid period.' : 'The browser editor is free. We propose free self-hosted software and a free managed plan, $7 per month for Solo, $12 per person per month for Team, and €500–1,500 per year for Private. Joining the waitlist does not commit you to a purchase.',
+    answer: 'You can start writing today with a free account. No card or waitlist is required. Solo adds encrypted cloud backups for US$7 per month. A subscription renews monthly until you cancel in Backups → Cloud backup → Manage subscription. You keep access through the paid period. Requesting an email notification is free.',
   },
   {
     question: 'How is this related to Overleaf Server Pro?',
@@ -191,7 +191,7 @@ function footer(prefix) {
           <a href="/write/" data-write>Start Writing</a>
           <a href="${prefix}#approach">Hosting options</a>
           <a href="${prefix}#pricing" data-pricing-nav="footer">Pricing</a>
-          ${form ? `<a href="${prefix}#waitlist">Join the waitlist</a>` : ''}
+          ${form ? `<a href="${prefix}#waitlist">Plan updates</a>` : ''}
         </nav>
         <nav aria-label="Resources">
           <strong>Resources</strong>
@@ -266,15 +266,16 @@ async function demoMarkup() {
 }
 
 function planCta(key, label) {
-  const classes = key === 'solo' ? 'button plan-button' : 'button button-outline plan-button';
-  const link = links[key];
+  const classes = 'button button-outline plan-button';
+  const link = key === 'team' && links.team;
   if (link) {
-    const button = key === 'hosted-free' ? 'Free registration' : 'Early-bird offer';
+    const button = 'Early-bird offer';
     const test = process.env.CHECKOUT_MODE === 'test' ? 'Test · ' : '';
     return `<a class="${classes}" href="${escapeHtml(link.href)}" data-price="${key}" data-payment="${key}" target="_blank" rel="noopener noreferrer">${test}${button} <span aria-hidden="true">↗</span></a>`;
   }
   if (!form) return '<span class="plan-button">Coming soon</span>';
-  return `<a class="${classes}" href="#waitlist" data-price="${key}">${label} <span aria-hidden="true">→</span></a>`;
+  const soloTarget = key === 'solo' && selling ? ' data-solo-target="/write/?solo=start"' : '';
+  return `<a class="${classes}" href="#waitlist" data-price="${key}"${soloTarget}>${label} <span aria-hidden="true">→</span></a>`;
 }
 
 async function page(filename, prefix, pageUrl, values = {}) {
@@ -313,16 +314,14 @@ if (google.some(s => !/^[a-zA-Z0-9_-]{20,100}$/.test(s))) throw new Error('Inval
 const verification = google.map(s => `<meta name="google-site-verification" content="${s}">`).join('\n  ');
 const metrics = process.env.CF_EVENTS === '1' ? '<meta name="event-endpoint" content="/api/event">' : '';
 const links = checkoutLinks(process.env);
-const checkouts = Object.keys(links).filter(key => links[key]);
+const checkouts = links.team ? ['team'] : [];
 if (solo?.mode === 'prod') checkouts.push('solo');
 const pvuv = usePVUV ? {site:pvuvSite,origin:siteOrigin,checkout:checkouts} : null;
 const terms = httpsUrl('EARLY_ACCESS_TERMS');
-if ((links.solo || links.team) && !terms) throw new Error('Provide EARLY_ACCESS_TERMS for the one-time offer, delivery, contact and refunds.');
-const offer = selling
-  ? 'Solo renews at US$7 per month. The other plans are on the waitlist.'
-  : terms && (links.solo || links.team)
+if (links.team && !terms) throw new Error('Provide EARLY_ACCESS_TERMS for the one-time offer, delivery, contact and refunds.');
+const offer = terms && links.team
   ? `Early-bird payments are one-time purchases. <a href="${escapeHtml(terms.href)}">Read the offer, delivery date and refund terms</a> before paying.`
-  : 'No payment is required. The prices above are estimates.';
+  : '';
 
 const homeUrl = siteOrigin ? `${siteOrigin}/` : undefined;
 const articleUrl = homeUrl ? `${homeUrl}${articlePath}` : undefined;
@@ -343,18 +342,12 @@ const home = await page('index.html', './', homeUrl, {
   DEMO: await demoMarkup(),
   FAQ_LIST: faqMarkup(),
   FAQ_SCHEMA: faqSchema(),
-  SELF_CTA: planCta('self-hosted', 'Get kit updates'),
-  FREE_CTA: planCta('hosted-free', 'Join Free waitlist'),
-  PLAN_TITLE: selling ? 'Choose your plan' : 'Early-access plans',
-  PLAN_INTRO: selling ? 'Write and export for free. Add Solo for encrypted backups. Hosting and team plans are on the waitlist.' : 'Proposed pricing for self-hosted and managed projects. Features, limits and prices may change before launch.',
-  SOLO_KIND: selling ? 'Personal cloud backup' : 'Personal backup · In testing',
-  SOLO_OPTION: selling ? '' : '<option value="solo">Solo · $7/month</option>',
-  SOLO_CTA: selling ? '<a class="button plan-button" data-price="solo" href="/write/?solo=start">View Solo <span aria-hidden="true">→</span></a>' : planCta('solo', 'Join Solo waitlist'),
+  SOLO_CTA: planCta('solo', 'Notify me'),
   TEAM_CTA: planCta('team', 'Join Team waitlist'),
   PRIVATE_CTA: planCta('private', 'Contact our team'),
-  PAYMENT_STATUS: `<p class="payment-status">${offer} ${form ? '' : 'The waitlist and private inquiries are closed.'}</p>`,
+  PAYMENT_STATUS: offer ? `<p class="payment-status">${offer}</p>` : '',
   WAITLIST_INTRO: form
-    ? (selling ? 'Choose Team for shared editing or Private for help running PaperHarbor at your lab.' : 'Choose Solo for encrypted backup updates or Team for shared editing. For help running PaperHarbor at your lab, choose Private.')
+    ? 'Get an email when your plan opens or ask about a private deployment. No payment required.'
     : 'Sign-ups are closed. You can compare the proposed plans above.',
   WAITLIST_ACTION: form ? `action="${escapeHtml(form)}"` : '',
   WAITLIST_DISABLED: form ? '' : 'disabled',

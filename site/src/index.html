@@ -50,61 +50,47 @@
       <div class="wrap">
         <div class="section-lead">
 
-          <h2 id="pricing-title">{{PLAN_TITLE}}</h2>
-          <p>{{PLAN_INTRO}}</p>
-        </div>
-        <div class="plan-switch" role="group" aria-label="Filter plans" hidden>
-          <button type="button" aria-pressed="true">Personal &amp; hosted</button>
-          <button type="button" aria-pressed="false">Your server</button>
+          <h2 id="pricing-title">Choose your plan</h2>
+          <p>Start writing for free. Add Solo for encrypted cloud backups.</p>
         </div>
         <div class="plans">
+          <article class="plan">
+            <p class="plan-kind">Browser editor</p>
+            <h3>Free</h3>
+            <p class="price"><strong>$0</strong><span>per month</span></p>
+            <ul>
+              <li>Write and compile LaTeX</li>
+              <li>Save drafts on this device</li>
+              <li>Download PDFs and source files</li>
+            </ul>
+            <p class="plan-note">Free signup · No card required</p>
+            <a class="button plan-button" href="/write/" data-write>Start Writing <span aria-hidden="true">→</span></a>
+          </article>
           <article class="plan plan-featured">
-            <p class="plan-kind">{{SOLO_KIND}}</p>
+            <p class="plan-kind">Personal cloud backup</p>
             <h3>Solo</h3>
             <p class="price"><strong>$7</strong><span>per month</span></p>
             <ul>
-              <li>Encrypted on your device before upload</li>
-              <li>5 latest backups, up to 16 MiB each</li>
-              <li>Restore selected papers on another device</li>
+              <li>Encrypt files before upload</li>
+              <li>5 backups, up to 16 MiB each</li>
+              <li>Restore on another device</li>
             </ul>
-            <p class="solo-note">Cancel anytime · <a href="/refunds/">Refund policy</a></p>
+            <p class="plan-note">Cancel anytime · <a href="/refunds/">Refund policy</a></p>
             {{SOLO_CTA}}
           </article>
           <article class="plan">
-            <p class="plan-kind">Proposed hosting</p>
-            <h3>Hosted Free</h3>
-            <p class="price"><strong>$0</strong><span>per month</span></p>
-            <ul>
-              <li>Target of about 2 collaborators</li>
-              <li>60 seconds per compile</li>
-              <li>Limited active projects</li>
-            </ul>
-            {{FREE_CTA}}
-          </article>
-          <article class="plan">
-            <p class="plan-kind">Proposed hosting</p>
+            <p class="plan-kind">Collaboration · Planned</p>
             <h3>Team</h3>
             <p class="price"><strong>$12</strong><span>per person / month</span></p>
             <ul>
-              <li>No plan-based collaborator limit</li>
-              <li>Shared templates and admin dashboard</li>
+              <li>Unlimited collaborators</li>
+              <li>Shared templates &amp; admin tools</li>
               <li>Priority support</li>
             </ul>
             {{TEAM_CTA}}
           </article>
-          <article class="plan" data-hosting="server">
-            <p class="plan-kind">Proposed · your server</p>
-            <h3>Self-hosted</h3>
-            <p class="price"><strong>Free</strong><span>software</span></p>
-            <ul>
-              <li>Open-source LaTeX editor</li>
-              <li>No plan-based collaborator limit</li>
-              <li>You run and maintain the server</li>
-            </ul>
-            {{SELF_CTA}}
-          </article>
-          <article class="plan" data-hosting="server">
-            <p class="plan-kind">Proposed deployment</p>
+          <article class="plan">
+            <p class="plan-kind">For labs · Planned</p>
             <h3>Private</h3>
             <p class="price"><strong>€500–1,500</strong><span>per year</span></p>
             <ul>
@@ -115,6 +101,7 @@
             {{PRIVATE_CTA}}
           </article>
         </div>
+        <p class="self-host-note">Running your own server? <a href="#approach">Explore free self-hosting <span aria-hidden="true">→</span></a></p>
         {{PAYMENT_STATUS}}
       </div>
     </section>
@@ -193,12 +180,12 @@
       <div class="wrap waitlist-grid">
         <div>
 
-          <h2 id="waitlist-title">Join the hosting waitlist</h2>
-          <p>{{WAITLIST_INTRO}}</p>
+          <h2 id="waitlist-title">Get plan updates</h2>
+          <p id="waitlist-intro">{{WAITLIST_INTRO}}</p>
         </div>
         <form method="post" {{WAITLIST_ACTION}} data-waitlist>
           <fieldset {{WAITLIST_DISABLED}}>
-            <legend class="visually-hidden">Join the waitlist</legend>
+            <legend class="visually-hidden">Plan updates and private deployment inquiries</legend>
             <input type="hidden" name="source" value="homepage">
             <input type="text" name="_gotcha" hidden tabindex="-1" autocomplete="off">
             <label for="email">Work or personal email</label>
@@ -207,9 +194,7 @@
             <label for="plan">Plan interest <span>· Optional</span></label>
             <select id="plan" name="plan">
               <option value="">Still deciding</option>
-              <option value="self-hosted">Self-hosted</option>
-              <option value="hosted-free">Hosted Free</option>
-              {{SOLO_OPTION}}
+              <option value="solo">Solo · $7/month</option>
               <option value="team">Team · $12/person/month</option>
               <option value="private">Private · €500–1,500/year</option>
             </select>

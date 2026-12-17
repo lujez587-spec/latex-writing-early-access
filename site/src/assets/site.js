@@ -109,13 +109,46 @@ const label = form?.querySelector('[data-submit-label]');
 const intent = form?.elements.namedItem('intent');
 const prices = {solo:'$7/month for Solo', team:'$12 per person each month for Team'};
 const isPrivate = () => planField?.value === 'private';
+// A production build can precede live billing. Leave the email form usable
+// until the first-party availability check confirms checkout for this visit.
+const soloLink = document.querySelector('[data-solo-target]');
+if (soloLink && !isTest && form) {
+  const soloOption = planField.querySelector('option[value="solo"]');
+  const notifyLabel = soloLink.firstChild.textContent;
+  window.addEventListener('pageshow', async () => {
+    try {
+      const response = await fetch('/api/subscription?availability=1', {
+        credentials:'omit', cache:'no-store', signal:AbortSignal.timeout(5000)
+      });
+      if (!response.ok) return;
+      const state = await response.json();
+      if (!state.ok) return;
+      const ready = state.checkout === true;
+      soloLink.href = ready ? soloLink.dataset.soloTarget : '#waitlist';
+      soloLink.firstChild.textContent = ready ? 'Get Solo ' : notifyLabel;
+      soloLink.classList.toggle('button-outline', !ready);
+      // Don't discard a visitor’s in-progress request on back navigation.
+      soloOption.hidden = ready && planField.value !== 'solo';
+    } catch { /* A failed readiness check leaves the plain signup link intact. */ }
+  });
+}
+const waitlistTitle = document.querySelector('#waitlist-title');
+const waitlistIntro = document.querySelector('#waitlist-intro');
+const defaultTitle = waitlistTitle?.textContent;
+const defaultIntro = waitlistIntro?.textContent;
 function submitText(){
   label.textContent = isPrivate() ? 'Request a conversation' :
-    intent.checked ? 'Confirm interest & join' : 'Join the waitlist';
+    intent.checked ? 'Confirm interest & join' :
+    planField.value==='solo' ? 'Notify me' : 'Join the waitlist';
 }
 function reflectPlan() {
   if (!form) return;
   const plan=planField.value;
+  waitlistTitle.textContent = isPrivate() ? 'Talk to our team' :
+    plan==='solo' ? 'Get notified about Solo' : plan==='team' ? 'Join the Team waitlist' : defaultTitle;
+  waitlistIntro.textContent = isPrivate() ? 'Tell us where to reach you about a dedicated deployment.' :
+    plan==='solo' ? 'We’ll email you when you can subscribe. No account or payment required.' :
+    plan==='team' ? 'We’ll email you when shared editing is ready to try.' : defaultIntro;
   const choice=Object.hasOwn(offers,plan);
   const offer=choice?offers[plan]:'';
   if(intent.value!==offer)intent.checked=false;
@@ -370,17 +403,6 @@ if (demo) {
     reveal(document.querySelector('.plan-comparison .comparison'));
   });
   chooseFeature();
-
-  const pricingSwitch = document.querySelector('.plan-switch');
-  const categories = pricingSwitch.querySelectorAll('button');
-  pricingSwitch.hidden = false;
-  categories.forEach((button, index) => button.addEventListener('click', () => {
-    if (button.getAttribute('aria-pressed') === 'true') return;
-    select(categories, button);
-    const plans = document.querySelector('.plans');
-    plans.classList.toggle('your-server', index === 1);
-    reveal(plans, { offset: 2 });
-  }));
 
   const options = document.querySelectorAll('.hosting-options details');
   const captions = ['Your lab’s server', 'Managed by PaperHarbor', 'Dedicated installation'];
