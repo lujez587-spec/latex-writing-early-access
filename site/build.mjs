@@ -147,10 +147,6 @@ function faqSchema() {
   return `<script type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script>`;
 }
 
-function primaryCta(nav = false) {
-  return `<a data-write class="button${nav ? ' header-cta' : ''}" href="/write/">Start Writing <span aria-hidden="true">→</span></a>`;
-}
-
 const repository = 'https://github.com/lujez587-spec/latex-writing-early-access';
 function brand(prefix) {
   return `<a class="brand" href="${prefix}" aria-label="PaperHarbor home"><img src="${prefix}assets/mark.svg" width="39" height="36" alt="">PaperHarbor</a>`;
@@ -170,7 +166,7 @@ function header(prefix, isArticle) {
     <div class="wrap header-inner">
       ${brand(prefix)}
       <nav class="site-nav" aria-label="Main">${navigation}</nav>
-      ${primaryCta(true)}
+      <a data-write class="button button-outline header-cta" href="/write/">Start Writing</a>
       <details class="mobile-menu">
         <summary class="menu-toggle" aria-label="Toggle navigation"><span></span><span></span></summary>
         <nav class="site-nav" aria-label="Main">${navigation}</nav>
@@ -266,7 +262,8 @@ async function demoMarkup() {
 }
 
 function planCta(key, label) {
-  const classes = 'button button-outline plan-button';
+  const featured = key === 'solo';
+  const classes = featured ? 'button plan-button' : 'button button-outline plan-button';
   const link = key === 'team' && links.team;
   if (link) {
     const button = 'Early-bird offer';
@@ -274,8 +271,9 @@ function planCta(key, label) {
     return `<a class="${classes}" href="${escapeHtml(link.href)}" data-price="${key}" data-payment="${key}" target="_blank" rel="noopener noreferrer">${test}${button} <span aria-hidden="true">↗</span></a>`;
   }
   if (!form) return '<span class="plan-button">Coming soon</span>';
-  const soloTarget = key === 'solo' && selling ? ' data-solo-target="/write/?solo=start"' : '';
-  return `<a class="${classes}" href="#waitlist" data-price="${key}"${soloTarget}>${label} <span aria-hidden="true">→</span></a>`;
+  const soloTarget = featured && selling ? ' data-solo-target="/write/?solo=start"' : '';
+  const arrow = featured ? ' <span aria-hidden="true">→</span>' : '';
+  return `<a class="${classes}" href="#waitlist" data-price="${key}"${soloTarget}>${label}${arrow}</a>`;
 }
 
 async function page(filename, prefix, pageUrl, values = {}) {
@@ -287,7 +285,7 @@ async function page(filename, prefix, pageUrl, values = {}) {
     FOOTER: footer(filename === 'index.html' ? '' : prefix),
     PAGE_URL: url ? `<link rel="canonical" href="${url}">\n  <meta property="og:url" content="${url}">` : '',
     UMAMI_SCRIPT: [verification, metrics, analytics].filter(Boolean).join('\n  '),
-    WRITER_CTA: primaryCta(),
+    WRITER_CTA: '<a data-write class="button" href="/write/">Start Writing <span aria-hidden="true">→</span></a>',
     ARTICLE_INVITE: 'Try a template or bring your own .tex file. Compile and save in your browser for free.',
     ...values,
   };

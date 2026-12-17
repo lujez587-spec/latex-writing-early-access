@@ -126,7 +126,6 @@ if (soloLink && !isTest && form) {
       const ready = state.checkout === true;
       soloLink.href = ready ? soloLink.dataset.soloTarget : '#waitlist';
       soloLink.firstChild.textContent = ready ? 'Get Solo ' : notifyLabel;
-      soloLink.classList.toggle('button-outline', !ready);
       // Don't discard a visitor’s in-progress request on back navigation.
       soloOption.hidden = ready && planField.value !== 'solo';
     } catch { /* A failed readiness check leaves the plain signup link intact. */ }

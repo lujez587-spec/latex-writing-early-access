@@ -366,7 +366,6 @@ input:not([hidden]),select{display:block;width:100%;min-height:49px;padding:10px
   body{font-size:16px}
   .header-inner{gap:8px;min-height:63px}
   .header-cta{font-size:13px;padding:0 12px;min-height:36px}
-  .header-cta span{display:none}
   .brand{font-size:20px;gap:4px}
   .brand img{width:31px}
   .site-nav{gap:8px;flex-wrap:wrap}
