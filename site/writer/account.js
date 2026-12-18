@@ -1,5 +1,6 @@
 import {passwordProof} from './proof.js'
 import {googleSignIn} from './google.js'
+import {registrationHeaders} from '../first-touch.js'
 
 const el=id=>document.getElementById(id)
 export const qa=new URLSearchParams(location.search).get('qa')==='1'
@@ -10,7 +11,7 @@ let googleAvailable=false
 const providers=new EventTarget()
 async function call(body){
   const r=await fetch(endpoint,{
-    method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:preview?{'X-PaperHarbor-Preview':'google'}:{},
+    method:body?'POST':'GET',headers:body?{'Content-Type':'application/json',...registrationHeaders(body.action)}:preview?{'X-PaperHarbor-Preview':'google'}:{},
     cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(20000),
     body:body?JSON.stringify({...body,test:qa}):undefined
   })

@@ -1,21 +1,6 @@
 import {uuid} from './growth-config.js'
 
-const lifetime=28*86400000
-const browserKey='ph-solo-reach'
-let fallback
-// This value goes only to the anonymous reach counter. It is never a checkout,
-// PVUV, account or journey identifier, and its lifetime does not slide on use.
-function browser(){
-  let key=fallback
-  try{key=JSON.parse(localStorage.getItem(browserKey))||fallback}catch{}
-  const age=Date.now()-key?.since
-  if(!uuid(key?.id) || !(age>=0 && age<lifetime)){
-    key={id:crypto.randomUUID(),since:Date.now()}
-    try{localStorage.setItem(browserKey,JSON.stringify(key))}catch{}
-  }
-  fallback=key
-  return key.id
-}
+import {browserKey} from './first-touch.js'
 
 // Observe the actual offer button, never the surrounding price grid, a PDF
 // download, or a successful eligibility check. Hidden tabs cannot accrue time.
@@ -52,7 +37,7 @@ export function onExposure(button,seen){
 function reach(source,stage){
   return fetch('/api/journey',{method:'POST',credentials:'omit',keepalive:true,
     headers:{'Content-Type':'application/json'},referrerPolicy:'origin',
-    body:JSON.stringify({source,stage,visitor:browser()}),signal:AbortSignal.timeout(8000)
+    body:JSON.stringify({source,stage,visitor:browserKey().id}),signal:AbortSignal.timeout(8000)
   }).then(res=>{if(!res.ok)throw Error()})
 }
 

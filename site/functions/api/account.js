@@ -1,6 +1,7 @@
 import { cookieHash, digest, hex, sessionQuery, validProof } from '../session.js'
 import { accountMailer } from '../account-mail.js'
 import { beginGoogle, finishGoogle, googleEnabled } from '../google-oidc.js'
+import { isSiteLabel } from '../../referral.js'
 
 const sessionSeconds = 7 * 24 * 3600
 const windowSeconds = 600
@@ -251,7 +252,24 @@ async function manageKey(ctx, user, previous, input) {
   return reply(200, status(session.results[0], !!mailer, key))
 }
 
-async function signIn(ctx, input, previous, name) {
+// Never mix browser IDs into the account store or change the result of an
+// authentication attempt if analytics storage is slow or unavailable.
+async function noteSignup({request,env,waitUntil}, id, cohort) {
+  try {
+    const site = request.headers.get('X-PaperHarbor-Source')
+    if (!site || !isSiteLabel(site) || cohort !== 'live' ||
+        new URL(request.url).origin !== env.SITE_ORIGIN ||
+        new URL(request.url).searchParams.getAll('qa').includes('1') ||
+        request.headers.get('DNT') === '1' || request.headers.get('Sec-GPC') === '1') return
+    const saved = Promise.resolve(env.LIST.prepare(
+      'INSERT OR IGNORE INTO account_referrals(user_id,site) VALUES(?,?)'
+    ).bind(id,site).run()).catch(()=>console.warn('Registration source unavailable'))
+    if (waitUntil) waitUntil(saved)
+    else await saved
+  } catch { console.warn('Registration source unavailable') }
+}
+
+async function signIn(ctx, input, previous, name, context) {
   const { db, cohort, email, now, mailer } = ctx
   const register = input.action === 'register'
   const changes = []
@@ -295,6 +313,7 @@ async function signIn(ctx, input, previous, name) {
   const result = await db.batch(changes)
   const user = result.at(-1).results[0]
   if (!user) return register ? fail(409, 'registration_unavailable') : fail(401, 'invalid_credentials')
+  if (register) await noteSignup(context, user.id, cohort)
   return reply(register ? 201 : 200, status(user, !!mailer, key), cookie(name, next))
 }
 
@@ -368,6 +387,7 @@ async function account(context) {
     }
     try {
       const result = await finishGoogle({ env, request, input, now, previous })
+      if (result.created) await noteSignup(context, result.userId, cohort)
       const response = reply(200, { created: result.created, userId: result.userId }, cookie(name, result.token))
       response.headers.append('Set-Cookie', result.clear)
       return response
@@ -426,7 +446,7 @@ async function account(context) {
     return resetPassword(ctx, input, key, binding, resetName)
   }
   if (needsSession) return manageKey(ctx, user, previous, input)
-  return signIn(ctx, input, previous, name)
+  return signIn(ctx, input, previous, name, context)
 }
 
 export async function onRequest(context) {

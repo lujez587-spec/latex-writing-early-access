@@ -106,7 +106,7 @@ test('Fast clicks imply one view. Billing aliases last one verification handoff,
   state={seen:[],pvAlias:crypto.randomUUID()}
   f.click()
   assert.equal(reaches[0].visitor,reaches[2].visitor)
-  storage.setItem('ph-solo-reach',JSON.stringify({since:Date.now()-29*86400000,id:reaches[0].visitor}))
+  storage.setItem('ph-reach-v2',JSON.stringify({since:Date.now()-29*86400000,id:reaches[0].visitor}))
   state={seen:[]}
   f.click()
   assert.notEqual(reaches[0].visitor,reaches[4].visitor)

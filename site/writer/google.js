@@ -1,9 +1,11 @@
+import {registrationHeaders} from '../first-touch.js'
+
 // Leave the editor, selected file and subscription route mounted throughout
 // sign-in. Only the popup navigates away. Never store credentials in web storage.
 async function call(body, signal) {
   const res = await fetch('/api/account', {
     method:'POST', credentials:'same-origin', redirect:'error', cache:'no-store',
-    headers:{'Content-Type':'application/json'}, body:JSON.stringify(body),
+    headers:{'Content-Type':'application/json',...registrationHeaders(body.action)}, body:JSON.stringify(body),
     signal:AbortSignal.any([signal, AbortSignal.timeout(20000)])
   })
   const data = await res.json()

@@ -52,7 +52,8 @@ const faqs = [
     question: 'What does PaperHarbor measure?',
     id: 'measurement',
     answer: 'We count visits, edits, PDF results, plan choices and optional feedback. Visit codes expire after 30 minutes of inactivity. We clear activity older than 35 days on later visits. ' +
-      (selling ? 'A separate random browser code lasts up to 28 days to avoid counting repeat views of Solo. We also count first payments by upgrade entry. ' : '') +
+      'We remember the first referral site for up to 28 days and keep its name with new accounts to count sign-ups and first payments. ' +
+      (selling ? 'We also count Solo views and first payments by upgrade entry. ' : '') +
       (usePVUV ? 'PVUV.ai receives selected activity with short-lived random IDs, device category and traffic source. It sees your IP address and browser information. We set no PVUV tracking cookies. ' : '') +
       'We keep your paper, filename, email and compiler log out of these events. We skip them when you enable Do Not Track or Global Privacy Control. Contact requests are separate.',
   }] : []),

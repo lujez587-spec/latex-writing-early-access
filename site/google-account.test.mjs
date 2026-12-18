@@ -67,7 +67,8 @@ function setup(t) {
 }
 
 test('OAuth endpoint binds browser, state and PKCE, validates Google signatures and claims, and creates a real local session', async t => {
-  const { db, now, count } = setup(t)
+  const { db, now, count, sql } = setup(t)
+  sql.exec(schema('account-referrals'))
   t.mock.restoreAll()
   const host = 'https://paperharbor.org'
   const client = '123-test.apps.googleusercontent.com'
@@ -133,8 +134,12 @@ test('OAuth endpoint binds browser, state and PKCE, validates Google signatures 
   assert.equal((await request(finish,browser)).ok,false)
   assert.equal(count('account_users'),0)
   redirect = false
-  const success = await request(finish,browser)
+  const success = await request(finish,browser,host,{'X-PaperHarbor-Source':'producthunt.com'})
   assert.equal(success.created,true)
+  assert.equal(sql.prepare('SELECT site FROM account_referrals WHERE user_id=?').get(success.userId).site,'producthunt.com')
+  const repeat = await request(finish,browser,host,{'X-PaperHarbor-Source':'reddit.com'})
+  assert.equal(repeat.created,false)
+  assert.equal(sql.prepare('SELECT site FROM account_referrals WHERE user_id=?').get(success.userId).site,'producthunt.com')
   assert.match(success.cookies[0],/^__Host-ph-live=[a-f0-9]{64};/)
   assert.match(success.cookies[1],/ph-google=.*Max-Age=0/)
   const current = await request(null, success.cookies[0].split(';')[0])
@@ -142,7 +147,7 @@ test('OAuth endpoint binds browser, state and PKCE, validates Google signatures 
   assert.equal(current.user.emailVerified,true)
   assert.equal(count('account_users'),1)
   assert.equal(count('account_google'),1)
-  assert.equal(count('account_sessions'),1)
+  assert.equal(count('account_sessions'),2)
 })
 
 test('Google account uses the existing live UUID and session format, rotates and expires after seven days', async t => {

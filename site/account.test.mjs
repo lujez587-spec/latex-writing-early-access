@@ -67,6 +67,38 @@ function setup(t, { legacy = false } = {}) {
   return { db, env, call, count: table => db.prepare('SELECT count(*) n FROM ' + table).get().n }
 }
 
+test('Only successful signup stores a coarse first site. Logins and duplicate attempts cannot replace it',async t=>{
+  const {db,env,call}=setup(t)
+  const wait=[]
+  env.testWaitUntil=p=>wait.push(p)
+  db.exec(schema('account-referrals.sql'))
+  const headers={'X-PaperHarbor-Source':'alternativeto.net'}
+  const created=await call(register,{headers})
+  assert.equal(created.status,201)
+  await Promise.all(wait)
+  const again={headers:{'X-PaperHarbor-Source':'github.com'}}
+  assert.equal((await call(register,again)).status,409)
+  assert.equal((await call(login,again)).status,200)
+  assert.deepEqual(db.prepare('SELECT * FROM account_referrals').all().map(r=>({...r})),[
+    {user_id:created.json.user.id,site:'alternativeto.net'}
+  ])
+  db.exec('PRAGMA foreign_keys=ON; DELETE FROM account_users')
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM account_referrals').get().n,0)
+})
+
+test('Referral failures, privacy choices and test signups never interrupt account creation',async t=>{
+  for(const [key,query,headers] of [
+    ['missing-table','',{}],['qa','?qa=1',{}],['dnt','',{DNT:'1'}],['gpc','',{'Sec-GPC':'1'}],
+    ['invalid','',{'X-PaperHarbor-Source':'private.example.com/paper?id=2'}]
+  ]){
+    const {db,call,count}=setup(t)
+    if(key!=='missing-table')db.exec(schema('account-referrals.sql'))
+    const response=await call(register,{query,headers:{'X-PaperHarbor-Source':'github.com',...headers}})
+    assert.equal(response.status,201,key)
+    if(key!=='missing-table')assert.equal(count('account_referrals'),0,key)
+  }
+})
+
 test('Old Pages address retains live draft ownership without enabling mail or preview access', async t => {
   const {env, call} = setup(t)
   const url = 'https://latex-writing-early-access.pages.dev'

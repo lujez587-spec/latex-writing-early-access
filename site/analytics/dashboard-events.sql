@@ -1,4 +1,4 @@
--- Only fixed labels and aggregate totals leave D1.
+-- Only fixed dimensions, source domains and aggregate totals leave D1.
 WITH visits AS MATERIALIZED (
   SELECT session_hash, day, seq AS visit_seq,
     CASE WHEN entry IN ('homepage', 'guide', 'writer') THEN entry ELSE 'other' END AS entry,
@@ -156,20 +156,38 @@ FROM actions
 WHERE step = 'feedback'
 GROUP BY value
 ),
-solo_reach_counts AS (
-  SELECT source,
-    COUNT(DISTINCT visitor_hash) AS reached,
-    COUNT(DISTINCT visitor_hash) FILTER (WHERE clicked = 1) AS clicked,
-    COUNT(DISTINCT visitor_hash) FILTER (WHERE opened = 1) AS opened
-  FROM solo_reach
-  WHERE cohort = '{{COHORT}}' AND day BETWEEN '{{START}}' AND '{{END}}'
-    AND source IN ('pricing', 'export')
-  GROUP BY source
+-- Collapse daily records before joining. Conflicting origins cannot be attributed.
+browsers AS MATERIALIZED (
+  SELECT cohort, visitor_hash,
+    CASE WHEN MIN(origin) = MAX(origin) THEN MIN(origin) ELSE 'unknown' END AS site
+  FROM (
+    SELECT cohort, visitor_hash, {{SITE}} AS origin
+    FROM referral_visits
+    WHERE cohort = '{{COHORT}}' AND day BETWEEN '{{START}}' AND '{{END}}'
+  )
+  GROUP BY cohort, visitor_hash
+),
+reach_by_site AS MATERIALIZED (
+  SELECT COALESCE(b.site, 'unknown') AS site, r.source,
+    COUNT(DISTINCT r.visitor_hash) AS reached,
+    COUNT(DISTINCT r.visitor_hash) FILTER (WHERE r.clicked = 1) AS clicked,
+    COUNT(DISTINCT r.visitor_hash) FILTER (WHERE r.opened = 1) AS opened
+  FROM solo_reach r LEFT JOIN browsers b USING (cohort, visitor_hash)
+  WHERE r.cohort = '{{COHORT}}' AND r.day BETWEEN '{{START}}' AND '{{END}}'
+    AND r.source IN ('pricing', 'export')
+  GROUP BY COALESCE(b.site, 'unknown'), r.source
+),
+reach_counts(group_type,label,reached,clicked,opened) AS (
+  SELECT 'site_' || source, site, reached, clicked, opened FROM reach_by_site
+  UNION ALL
+  SELECT 'solo_reach', source, SUM(reached), SUM(clicked), SUM(opened)
+  FROM reach_by_site GROUP BY source
 ),
 solo_funnel(group_type,label,metric,total) AS (
-  SELECT 'solo_reach', source, 'reached', reached FROM solo_reach_counts
-  UNION ALL SELECT 'solo_reach', source, 'clicked', clicked FROM solo_reach_counts
-  UNION ALL SELECT 'solo_reach', source, 'opened', opened FROM solo_reach_counts
+  SELECT group_type, label, 'reached', reached FROM reach_counts
+  UNION ALL SELECT group_type, label, 'clicked', clicked FROM reach_counts
+  UNION ALL SELECT group_type, label, 'opened', opened FROM reach_counts
+  UNION ALL SELECT 'site', site, 'visitors', COUNT(*) FROM browsers GROUP BY site
 )
 SELECT * FROM aggregates
 UNION ALL SELECT * FROM selections

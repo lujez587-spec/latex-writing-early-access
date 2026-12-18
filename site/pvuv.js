@@ -1,4 +1,5 @@
 import {channels, validCampaign, plans, uuid} from './growth-config.js'
+import {siteSyntax} from './site-label.js'
 
 // First-party implementation of PVUV's browser event format. Never serialize DOM
 // fields, paths from location, error messages, contact information or document IDs.
@@ -37,8 +38,12 @@ export function eventFor(config, page, input) {
   }
   if (step==='article_read' && page!=='guide') return
   const url=new URL(pages[page],config.origin)
-  // Rebuild campaign tags from a finite vocabulary for the native sources report.
-  if (channel!=='direct') url.searchParams.set('utm_source',channel)
+  // Only the first site's coarse label is shared, never the referring URL.
+  // Keep the current short session's channel as an independent property.
+  if (siteSyntax(input.site)) {
+    props.first_site=input.site
+    url.searchParams.set('utm_source',input.site)
+  } else if (channel!=='direct' && input.site!=='direct') url.searchParams.set('utm_source',channel)
   if (campaign) url.searchParams.set('utm_campaign',campaign)
   return {s:config.site,e:step,u:url.href,vid:'cl-'+visitor,sid:session,cl:1,
     // Ephemeral alias for server-side attribution, never an account ID.
@@ -58,7 +63,7 @@ export function emit(config,page,input) {
   } catch {} // A failed report never blocks an action or causes a submission retry.
 }
 
-export function reporter(page,test,config) {
+export function reporter(page,test,config,site) {
   const off=()=>{}
   if (!config || test || location.origin!==config.origin ||
       !Object.hasOwn(pages,page) || location.pathname!==pages[page] ||
@@ -82,7 +87,7 @@ export function reporter(page,test,config) {
         state.pvSession=crypto.randomUUID()
       }
       const {channel,campaign,device,pvVisitor:visitor,pvSession:session}=state
-      const base={channel,campaign,device,visitor,session}
+      const base={channel,campaign,device,visitor,session,site}
       if (current!==session) {
         current=session
         send({...base,step:'pageview'})

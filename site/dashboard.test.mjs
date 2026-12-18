@@ -26,8 +26,8 @@ async function loadSchema(names) {
 }
 
 const [eventSchema, listSchema] = await Promise.all([
-  loadSchema(['schema', 'solo-reach']),
-  loadSchema(['waitlist', 'accounts', 'subscription', 'solo-payments']),
+  loadSchema(['schema', 'solo-reach', 'referral-visits']),
+  loadSchema(['waitlist', 'accounts', 'subscription', 'solo-payments', 'account-referrals']),
 ])
 
 function fixture(seed) {
@@ -201,7 +201,7 @@ test('Solo compares browsers across days and accounts by first-payment date, wit
   activity.run(current, 'test', 'pricing', sessionHash(12), 1, 0)
 
   const user = list.prepare("INSERT INTO account_users(id,cohort,email,salt,verifier) VALUES(?,'live',?,?,?)")
-  const subscription = list.prepare("INSERT INTO solo_subscriptions(scope,user_id,buyer,reference) VALUES('prod',?,?,?)")
+  const subscription = list.prepare("INSERT INTO solo_subscriptions(scope,user_id,buyer,reference) VALUES('prod/solo',?,?,?)")
   const payment = list.prepare(`
     INSERT INTO solo_first_payments(reference,payment_id,order_id,paid_at,source,reversed)
     VALUES(?,?,?,unixepoch(?),?,?)
@@ -244,6 +244,125 @@ test('Solo compares browsers across days and accounts by first-payment date, wit
   for (const output of [JSON.stringify(live.eventRows), JSON.stringify(live.listRows), liveReport, qaReport]) {
     assert.doesNotMatch(output, /solo-private-|@example\.invalid/)
     assert.ok(!output.includes(sessionHash(11)))
+  }
+})
+
+test('site attribution counts each browser once across days and once per entry, keeping missing and test origins separate', async t => {
+  const { events, list } = fixture()
+  t.after(() => { events.close(); list.close() })
+  const visit = events.prepare('INSERT INTO referral_visits(day,cohort,visitor_hash,site) VALUES(?,?,?,?)')
+  const reach = events.prepare('INSERT INTO solo_reach(day,cohort,source,visitor_hash,clicked,opened) VALUES(?,?,?,?,?,?)')
+  visit.run(firstDay, 'live', sessionHash(1), 'reddit.com')
+  visit.run(current, 'live', sessionHash(1), 'reddit.com')
+  visit.run(firstDay, 'live', sessionHash(2), 'reddit.com')
+  visit.run(current, 'live', sessionHash(3), 'direct')
+  visit.run(current, 'live', sessionHash(4), 'unknown')
+  visit.run(old, 'live', sessionHash(5), 'github.com')
+  visit.run(future, 'live', sessionHash(6), 'github.com')
+  visit.run(current, 'test', sessionHash(1), 'bbc.co.uk')
+  visit.run(current, 'test', sessionHash(7), 'bbc.co.uk')
+  reach.run(firstDay, 'live', 'pricing', sessionHash(1), 1, 0)
+  reach.run(current, 'live', 'pricing', sessionHash(1), 1, 1)
+  reach.run(current, 'live', 'export', sessionHash(1), 1, 0)
+  reach.run(current, 'live', 'pricing', sessionHash(2), 0, 0)
+  reach.run(current, 'live', 'pricing', sessionHash(4), 1, 0)
+  reach.run(current, 'live', 'pricing', sessionHash(7), 1, 1)
+  reach.run(current, 'test', 'export', sessionHash(1), 1, 1)
+  const live = await query(events, list)
+  const get = readReportRows('events', live.eventRows, period)
+  const metrics = (site, source) => ['reached', 'clicked', 'opened'].map(key => get('site_' + source, site, key))
+  assert.deepEqual(['reddit.com', 'direct', 'unknown'].map(site => get('site', site, 'visitors')), [2, 1, 1])
+  assert.deepEqual(metrics('reddit.com', 'pricing'), [2, 1, 1])
+  assert.deepEqual(metrics('reddit.com', 'export'), [1, 1, 0])
+  assert.deepEqual(metrics('unknown', 'pricing'), [2, 2, 1])
+  assert.equal(get('solo_reach', 'pricing', 'reached'), 4)
+  assert.doesNotMatch(JSON.stringify(live.eventRows), /bbc\.co\.uk|github\.com/)
+  const qa = await query(events, list, 'test')
+  const qaGet = readReportRows('events', qa.eventRows, period)
+  assert.equal(qaGet('site', 'bbc.co.uk', 'visitors'), 2)
+  assert.equal(qaGet('site_export', 'bbc.co.uk', 'opened'), 1)
+  assert.doesNotMatch(renderDashboard(qa), /reddit\.com|首付账号/)
+  assert.match(renderDashboard(live), /reddit\.com<\/th><td data-label="入口">价格页<\/td><td data-label="曝光浏览器">2<\/td><td data-label="点击浏览器">1<\/td><td data-label="取得收银台链接的浏览器">1<\/td>/)
+})
+
+test('first payments follow the registration origin across devices and scopes, separately from signup dates', async t => {
+  const { events, list } = fixture()
+  t.after(() => { events.close(); list.close() })
+  const visit = events.prepare("INSERT INTO referral_visits(day,cohort,visitor_hash,site) VALUES(?,'live',?,'reddit.com')")
+  for (const id of [1, 2, 3, 4]) visit.run(current, sessionHash(id))
+  const user = list.prepare('INSERT INTO account_users(id,cohort,email,salt,verifier,created_at) VALUES(?,?,?,?,?,?)')
+  const origin = list.prepare('INSERT INTO account_referrals(user_id,site) VALUES(?,?)')
+  const subscription = list.prepare('INSERT INTO solo_subscriptions(scope,user_id,buyer,reference) VALUES(?,?,?,?)')
+  const payment = list.prepare(`INSERT INTO solo_first_payments(reference,payment_id,order_id,paid_at,source,reversed)
+    VALUES(?,?,?,unixepoch(?),?,?)`)
+  function signup(id, day, site, cohort = 'live') {
+    user.run(id, cohort, id + '@example.invalid', salt, verifier, day + ' 00:00:00')
+    if (site) origin.run(id, site)
+  }
+  function pay(id, day, source, reversed = 0, scope = 'prod/solo') {
+    const ref = id + '-' + scope
+    subscription.run(scope, id, 'buyer-' + ref, ref)
+    payment.run(ref, 'payment-' + ref, 'order-' + ref, day + ' 00:00:00', source, reversed)
+  }
+  signup('person-new', firstDay, 'reddit.com')
+  signup('person-prior', old, 'reddit.com')
+  signup('person-legacy', current, null)
+  signup('person-cross-device', old, 'github.com')
+  signup('person-repeat', old, 'other')
+  signup('person-qa', current, 'example.com', 'test')
+  pay('person-new', firstDay, 'pricing', 1)
+  pay('person-new', current, 'export', 0, 'prod/second')
+  pay('person-prior', current, 'unknown')
+  pay('person-legacy', current, 'export')
+  pay('person-cross-device', current, 'pricing')
+  pay('person-repeat', old, 'pricing')
+  pay('person-repeat', current, 'export', 1, 'prod/second')
+  pay('person-qa', current, 'pricing')
+  pay('person-new', old, 'pricing', 0, 'test/solo')
+  const live = await query(events, list)
+  const get = readReportRows('list', live.listRows, period)
+  assert.equal(get('account', '', 'registered'), 2)
+  assert.equal(get('site', 'reddit.com', 'registered'), 1)
+  assert.equal(get('site', 'unknown', 'registered'), 1)
+  assert.equal(get('site_pricing', 'reddit.com', 'reversed'), 1)
+  assert.equal(get('site_unknown', 'reddit.com', 'paid'), 1)
+  assert.equal(get('site_export', 'reddit.com', 'paid'), 0)
+  assert.equal(get('site_export', 'unknown', 'paid'), 1)
+  assert.equal(get('site_pricing', 'github.com', 'paid'), 1)
+  assert.deepEqual(['pricing', 'export', 'unknown'].map(key => get('solo_sales', key, 'paid')), [2, 1, 1])
+  const html = renderDashboard(live)
+  assert.match(html, /reddit\.com<\/th>.*访客浏览器">4<\/td>.*新增账号">1<\/td>.*注册 \/ 访客（约）">25%<\/td>.*首付账号">2<\/td>.*首付 \/ 访客（约）">50%<\/td>.*全额退款或拒付">1<\/td>/)
+  assert.match(html, /github\.com<\/th>.*首付账号">1<\/td>.*首付 \/ 访客（约）">—<\/td>/)
+  assert.match(html, /reddit\.com<\/th><td data-label="入口">入口未知<\/td>.*曝光浏览器">—<\/td>.*首付账号">1<\/td>/)
+  for (const output of [html, JSON.stringify(live.listRows), JSON.stringify(live.eventRows)]) {
+    assert.doesNotMatch(output, /person-|payment-|\border-|buyer-|@example|example\.com/)
+    assert.ok(!output.includes(sessionHash(1)))
+  }
+  const qa = await query(events, list, 'test')
+  assert.equal(readReportRows('list', qa.listRows, period)('site', 'example.com', 'registered'), 1)
+  assert.ok(!qa.listRows.some(row => row.metric === 'paid'))
+})
+
+test('source labels reject private and hostile values and SQL stays within D1 statement limits', async t => {
+  const { events, list } = fixture()
+  t.after(() => { events.close(); list.close() })
+  events.exec('PRAGMA ignore_check_constraints=ON')
+  const visit = events.prepare("INSERT INTO referral_visits(day,cohort,visitor_hash,site) VALUES(?,'live',?,?)")
+  const unsafe = [rawContact, 'https://github.com/a?token=private', '<svg/onload=alert(1)>', '127.0.0.1', sessionHash(19)]
+  unsafe.forEach((site, i) => visit.run(current, sessionHash(i), site))
+  const report = await query(events, list)
+  assert.equal(readReportRows('events', report.eventRows, period)('site', 'unknown', 'visitors'), unsafe.length)
+  for (const value of unsafe) assert.ok(!JSON.stringify(report.eventRows).includes(value))
+  for (const label of [...unsafe, 'private.reddit.com', 'paperharbor.org', 'a'.repeat(121) + '.com']) {
+    assert.throws(() => readReportRows('events', [...report.eventRows,
+      { group_type: 'site', label, metric: 'visitors', total: 1 }], period), /无效的汇总值/)
+    assert.throws(() => readReportRows('list', [...report.listRows,
+      { group_type: 'site_pricing', label, metric: 'paid', total: 1 }], period), /无效的汇总值/)
+  }
+  for (const db of ['events', 'list']) {
+    const sql = await reportQuery(db, 'live', period)
+    assert.ok(Buffer.byteLength(sql) < 100_000)
+    for (const part of sql.split(/^\)/m)) assert.ok((part.match(/UNION ALL/gi) || []).length < 5)
   }
 })
 

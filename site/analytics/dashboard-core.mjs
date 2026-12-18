@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { isSiteLabel } from '../referral.js'
 
 const channels = {
   direct: '直接访问', google: 'Google', bing: 'Bing', search: '其他搜索', reddit: 'Reddit',
@@ -20,6 +21,9 @@ const plans = {
   team: '团队托管 · $12/人/月', private: '私有部署',
 }
 const soloEntries = { pricing: '价格页', export: '首次导出后' }
+const siteNames = { direct: '直接访问或无引荐信息', other: '其他来源', unknown: '来源未知' }
+const reachMetrics = ['reached', 'clicked', 'opened']
+const saleMetrics = ['paid', 'reversed']
 const devices = { desktop: '电脑', tablet: '平板', phone: '手机', other: '其他设备' }
 const entries = { homepage: '首页', guide: '选型指南', writer: '编辑器', other: '其他入口' }
 const modes = { blank: '空白论文', template: '使用模板', import: '导入项目', other: '其他方式' }
@@ -67,6 +71,14 @@ export async function reportQuery(database, cohort, { start, end }) {
     COHORT: cohort, START: start, END: end, CHANNELS: literals(Object.keys(channels)),
     CAMPAIGNS: literals(campaigns), PLANS: literals(Object.keys(plans)),
     HEARD_FROM: literals(Object.keys(heardFrom)),
+    // Keep URLs, IPs, contact strings and IDs out of the D1 result. Recheck
+    // the exact registrable domain against the shared parser before rendering.
+    SITE: `CASE WHEN site IN ('direct','other','unknown') THEN site
+      WHEN typeof(site) = 'text' AND length(CAST(site AS BLOB)) BETWEEN 4 AND 120
+        AND instr(site, char(0)) = 0 AND site NOT GLOB '*[^a-z0-9.-]*'
+        AND site GLOB '[a-z0-9]*.[a-z]*[a-z0-9]' AND site NOT GLOB '*..*'
+        AND site NOT GLOB '*.-*' AND site NOT GLOB '*-.*'
+      THEN site ELSE 'unknown' END`,
   }
   let template
   try {
@@ -92,7 +104,10 @@ function rules(period) {
       plan: [Object.keys(plans), ['plan_click', 'paid_intent']],
       editor_mode: [Object.keys(modes), ['open_editor']],
       feedback: [Object.keys(feedback), ['feedback']],
-      solo_reach: [Object.keys(soloEntries), ['reached', 'clicked', 'opened']],
+      solo_reach: [Object.keys(soloEntries), reachMetrics],
+      site: [isSiteLabel, ['visitors']],
+      site_pricing: [isSiteLabel, reachMetrics],
+      site_export: [isSiteLabel, reachMetrics],
     },
     list: {
       account: [[summaryKey], ['registered']],
@@ -102,7 +117,11 @@ function rules(period) {
       intent_channel: [Object.keys(channels), ['confirmed']],
       intent_campaign: [['', ...campaigns], ['confirmed']],
       heard_from: [Object.keys(heardFrom), ['responses']],
-      solo_sales: [[...Object.keys(soloEntries), 'unknown'], ['paid', 'reversed', 'unmatched']],
+      solo_sales: [[...Object.keys(soloEntries), 'unknown'], [...saleMetrics, 'unmatched']],
+      site: [isSiteLabel, ['registered']],
+      site_pricing: [isSiteLabel, saleMetrics],
+      site_export: [isSiteLabel, saleMetrics],
+      site_unknown: [isSiteLabel, saleMetrics],
     },
   }
 }
@@ -111,25 +130,30 @@ export function readReportRows(database, rows, period) {
   const schema = rules(period)[database]
   if (!schema || !Array.isArray(rows)) throw new Error('数据库没有返回报表汇总。')
   const result = new Map()
+  const sites = new Set()
   for (const row of rows) {
     if (!row || Object.keys(row).length !== 4 || !Object.hasOwn(schema, row.group_type)) {
       throw new Error('数据库返回了报表结构以外的数据。')
     }
     const { group_type, label, metric, total } = row
     const [labels, metrics] = schema[group_type]
-    if (!labels.includes(label) || !metrics.includes(metric) || !Number.isSafeInteger(total) || total < 0) {
+    const validLabel = labels === isSiteLabel ? typeof label === 'string' && isSiteLabel(label) : labels.includes(label)
+    if (!validLabel || !metrics.includes(metric) || !Number.isSafeInteger(total) || total < 0) {
       throw new Error('数据库返回了无效的汇总值。')
     }
     const key = [group_type, label, metric].join('|')
     if (result.has(key)) throw new Error('数据库重复返回了同一个汇总。')
     result.set(key, total)
+    if (labels === isSiteLabel) sites.add(label)
   }
   const requiredKeys = database === 'events' ? summaryMetrics.map(metric => `summary||${metric}`)
     : ['account||registered', 'intent||confirmed', 'intent||all_leads']
   if (requiredKeys.some(key => !result.has(key))) {
     throw new Error('数据库返回的报表汇总不完整。')
   }
-  return (group, label, metric) => result.get([group, label, metric].join('|')) ?? 0
+  const get = (group, label, metric) => result.get([group, label, metric].join('|')) ?? 0
+  get.sites = sites
+  return get
 }
 
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({
@@ -187,6 +211,53 @@ function soloFunnel(event, list, live) {
     <p>按钮可见至少一半并持续 1 秒，或直接点击，才计入触达。浏览器标识每 28 天更新。取得收银台地址表示系统已返回链接，不能确认用户已加载收银台。</p>
     ${live ? `<p>优先按付款时间统计，缺少时间时用首次核实的 UTC 日期。后续全额退款或拒付单列在原记录下，未归因单列。点击到首付用本期首次付款账号数除以本期点击浏览器数，跨设备或跨期可能使该比率超过 100%。</p>`
     : '<p class="muted">销售数据仅在生产分组显示。</p>'}
+    </details>
+  </section>`
+}
+
+function referralFunnel(event, list, live) {
+  const sites = [...new Set([...event.sites, ...list.sites])].map(site => {
+    const entries = Object.keys(soloEntries).concat('unknown').map(source => {
+      const group = 'site_' + source
+      return {
+        source, reached: event(group, site, 'reached'), clicked: event(group, site, 'clicked'),
+        opened: event(group, site, 'opened'), paid: list(group, site, 'paid'), reversed: list(group, site, 'reversed'),
+      }
+    })
+    return {
+      label: siteNames[site] ?? site, visitors: event('site', site, 'visitors'),
+      registered: list('site', site, 'registered'), entries,
+      paid: entries.reduce((sum, row) => sum + row.paid, 0),
+      reversed: entries.reduce((sum, row) => sum + row.reversed, 0),
+      rate: (count, base) => site === 'unknown' ? '—' : percent(count, base),
+    }
+  }).sort((a, b) => b.visitors - a.visitors || b.registered - a.registered || a.label.localeCompare(b.label))
+
+  const headings = ['首次来源网站', '访客浏览器', '新增账号', '注册 / 访客（约）']
+  if (live) headings.push('首付账号', '首付 / 访客（约）', '全额退款或拒付')
+  const rows = sites.map(({ label, visitors, registered, paid, reversed, rate }) => {
+    const row = [label, number(visitors), number(registered), rate(registered, visitors)]
+    if (live) row.push(number(paid), rate(paid, visitors), number(reversed))
+    return row
+  })
+  const entryHeadings = ['首次来源网站', '入口', '曝光浏览器', '点击浏览器', '取得收银台链接的浏览器']
+  if (live) entryHeadings.push('首付账号', '点击到首付（约）')
+  const entryRows = sites.flatMap(({ label, entries, rate }) =>
+    entries.filter(row => row.reached || (live && row.paid)).map(({ source, reached, clicked, opened, paid }) => {
+      const activity = source === 'unknown' ? ['—', '—', '—'] : [number(reached), number(clicked), number(opened)]
+      const row = [label, soloEntries[source] ?? '入口未知', ...activity]
+      if (live) row.push(number(paid), rate(paid, clicked))
+      return row
+    }))
+  return `<section aria-labelledby="referral-title">
+    <h2 id="referral-title">各来源网站的转化</h2>
+    <p>按首次记录的来源网站归类。访客按浏览器去重，新增账号按注册日统计。来源记录启用前的访客无法补计，缺少来源的账号单列。</p>
+    ${table(headings, rows, '本期暂无来源数据。')}
+    ${live ? '<p>首付按首次付款日统计，跨设备付款仍归到注册时的来源网站。首付包含后续全额退款或拒付的账号，最后一列单列其中的数量。</p>' : ''}
+    <p class="muted">比率用本期账号数除以本期浏览器数。两者独立统计，跨期或跨设备时可能超过 100%。来源未知或分母为零时不算比率。</p>
+    <details><summary>按网站查看价格页和首次导出后的表现</summary>
+      ${table(entryHeadings, entryRows, '本期暂无入口数据。')}
+      <p class="muted">同一浏览器在每个入口各计一次，两个入口不可相加。取得链接只表示系统返回了收银台地址。仅展示有记录的组合。</p>
     </details>
   </section>`
 }
@@ -293,6 +364,8 @@ ${styles}
         ['明确付费意向 · 去重人数', number(confirmed)],
     ])}
   </section>
+
+  ${referralFunnel(event, list, cohort === 'live')}
 
   ${soloFunnel(event, list, cohort === 'live')}
 
@@ -431,7 +504,7 @@ const styles = `
   table{width:100%;border-collapse:collapse;font-size:.92rem}
   th,td{padding:.48rem .55rem;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
   thead th{color:var(--muted);font-weight:570}
-  tbody th{font-weight:620}
+  tbody th{font-weight:620;overflow-wrap:anywhere}
   td{white-space:nowrap}
   .trend-key{display:flex;gap:1rem;font-size:.9rem}
   .trend-key span::before{content:'';width:.65rem;height:.65rem;display:inline-block;background:var(--light);margin-right:.4rem;border-radius:.15rem}

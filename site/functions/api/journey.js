@@ -1,5 +1,6 @@
 import {channels, validCampaign, plans, offers, uuid} from '../../growth-config.js'
 import {rawBody} from '../raw-body.js'
+import {isSiteLabel} from '../../referral.js'
 
 const plain = new Set(['start_writing','chooser_view','import_attempt','import_error','import_preview','signup_view','signup_complete','login_complete',
   'editor_ready','first_edit','compile_error','pdf_ready','pdf_download','source_download','pricing_view'])
@@ -7,6 +8,23 @@ const allowed = new Set(['session','seq','entry','device','channel','campaign','
 const digest = async value => {
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
+}
+
+async function visitSite({env,data,url,reply,waitUntil}){
+  const {visitor,site}=data
+  if(Object.keys(data).length!==2 || !uuid(visitor) || !isSiteLabel(site))return reply(400)
+  const cohort=url.origin===env.SITE_ORIGIN && !url.searchParams.getAll('qa').includes('1')?'live':'test'
+  const hash=await digest('solo-v1/'+cohort+'/'+visitor)
+  // One label per rotating visitor even across concurrent tabs and days.
+  await env.METRICS.prepare(
+    "INSERT OR IGNORE INTO referral_visits(day,cohort,visitor_hash,site) VALUES(date('now'),?,?,"+
+    "COALESCE((SELECT site FROM referral_visits WHERE cohort=? AND visitor_hash=? ORDER BY day LIMIT 1),?))"
+  ).bind(cohort,hash,cohort,hash,site).run()
+  if(waitUntil)waitUntil(env.METRICS.prepare(
+    "DELETE FROM referral_visits WHERE (day,cohort,visitor_hash) IN "+
+    "(SELECT day,cohort,visitor_hash FROM referral_visits WHERE day < date('now','-34 days') LIMIT 250)"
+  ).run().catch(()=>{}))
+  return reply(204)
 }
 
 async function reach({env,data,url,reply}){
@@ -60,6 +78,9 @@ export async function onRequest({request,env,waitUntil}) {
   let data
   try{data=JSON.parse(body)}catch{return reply(400)}
   if(request.headers.get('DNT')==='1'||request.headers.get('Sec-GPC')==='1')return reply(204)
+  if(data && Object.hasOwn(data,'site')){
+    try{return await visitSite({env,data,url,reply,waitUntil})}catch{return reply(503)}
+  }
   if(data?.source){
     try{return await reach({env,data,url,reply})}catch{return reply(503)}
   }

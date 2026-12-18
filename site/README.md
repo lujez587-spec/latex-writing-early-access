@@ -40,7 +40,9 @@ npm run funnel -- --out "$PWD/../../PaperHarbor-dashboard.html"
 npm run funnel -- --out "$PWD/../../PaperHarbor-QA.html" --test
 ```
 
-报表仅从 D1 提取分组汇总。使用新版报表前，在事件库 `METRICS` 应用 `analytics/solo-reach.sql`，在名单库 `LIST` 应用 `analytics/subscription.sql` 后再执行 `analytics/solo-payments.sql`。两份新增迁移都可重复执行，无须重建原表。正式首付与全额退款或拒付分列，收入以 Waffo 生产交易核账为准。参见[推广和指标说明](../docs/first-users.zh-CN.md)。
+报表仅从 D1 提取分组汇总。使用新版报表前，在事件库 `METRICS` 应用 `analytics/solo-reach.sql` 和 `analytics/referral-visits.sql`，在名单库 `LIST` 应用 `analytics/subscription.sql` 后再执行 `analytics/solo-payments.sql` 和 `analytics/account-referrals.sql`。这几份迁移都可重复执行，无须重建原表。正式首付与全额退款或拒付分列，收入以 Waffo 生产交易核账为准。参见[推广和指标说明](../docs/first-users.zh-CN.md)。
+
+执行 `npm run referral-links` 在仓库外生成离线推广链接工具。把发布网站地址粘进去，选择访客打开的页面，复制专属链接。报表的「各来源网站的转化」支持展开到两个付费入口。升级域名依赖后运行 `node scripts/generate-site-suffixes.mjs` 重新生成浏览器后缀表，再运行测试。
 
 [PVUV 漏斗](https://www.pvuv.ai/zh/site?id=DCxjLczS&period=7d#funnel) 的 04 和 05 分别对应价格卡和首次导出后的升级提示。公开站点 ID 在构建时通过 `PVUV_SITE_ID` 指定。仅在 Cloudflare Pages 正式环境使用加密 Secret `PVUV_INGEST_TOKEN`，权限限定为 PaperHarbor 单站服务端上报。不要把令牌写进 .env、前端或仓库。更换后重新部署。若省略令牌，本站仍记录已核实的首付。
 

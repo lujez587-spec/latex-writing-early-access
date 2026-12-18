@@ -1,6 +1,8 @@
 import {channels,validCampaign,uuid} from './growth-config.js'
 import {reporter} from './pvuv.js'
 import {soloFunnel} from './solo-funnel.js'
+import {firstTouch} from './first-touch.js'
+import {landingSite,siteSyntax} from './site-label.js'
 
 // Discard raw input here. Even a mistakenly tagged URL never becomes an analytics field.
 export function attribution(params, referrer, origin) {
@@ -9,7 +11,12 @@ export function attribution(params, referrer, origin) {
   const campaign=validCampaign(raw)?raw:''
   const aliases=new Map([['twitter','x'],['hn','hackernews'],['ph','producthunt'],['newsletter','email'],
     ['chatgpt.com','chatgpt'],['perplexity','ai'],['claude','ai'],['gemini','ai'],['weixin','wechat']])
-  if(tag)return {channel:channels.has(tag)?tag:aliases.get(tag)||'other',campaign}
+  if(tag && !tag.includes('.'))return {channel:channels.has(tag)?tag:aliases.get(tag)||'other',campaign}
+  if(tag){
+    const site=landingSite(params,'',origin)
+    if(!siteSyntax(site))return {channel:'other',campaign}
+    referrer='https://'+(site==='ycombinator.com'?'news.ycombinator.com':site)
+  }
   let channel='direct'
   try{
     const url=new URL(referrer)
@@ -48,10 +55,11 @@ export function allowsMetrics(){
 export function startJourney(entry,configured,test){
   const off={enabled:false,record:async()=>false,fields:()=>({}),passToPlans:()=>{}}
   if(!configured || !allowsMetrics() || !globalThis.crypto?.randomUUID)return off
-  const report=reporter(entry,test,typeof __PH_PVUV__==='undefined'?null:__PH_PVUV__)
+  const params=new URLSearchParams(location.search)
+  const initialSite=firstTouch(params,test)
+  const report=reporter(entry,test,typeof __PH_PVUV__==='undefined'?null:__PH_PVUV__,initialSite)
   const key='ph-steps-1-'+(test?'qa':'live')
   const transfer=key+'-to-plans'
-  const params=new URLSearchParams(location.search)
   const isFresh=s=>s && uuid(s.session) && s.test===test && Array.isArray(s.seen)
     && channels.has(s.channel) && validCampaign(s.campaign) && Number.isInteger(s.seq)
     && Date.now()-s.last<idle && Date.now()-s.started<maxAge
