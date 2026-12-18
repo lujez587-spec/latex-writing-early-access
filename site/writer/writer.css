@@ -165,6 +165,28 @@ dialog:not([open]),dialog:not([open])::backdrop{pointer-events:none}
 .inner>p{text-align:center;margin-top:5px;font-size:15px;line-height:1.48;color:var(--quiet)}
 #subtitle a{color:var(--blue);text-underline-offset:3px}
 #credentials{margin-top:21px}
+#googleOption{margin-top:15px}
+#googleSignIn{width:100%;min-height:44px;padding:9px 12px;gap:12px;border:1px solid #747775;background:white;color:#1f1f1f;font:500 15px/1.35 Arial,sans-serif;border-radius:8px;letter-spacing:.1px}
+#googleSignIn:hover:not(:disabled){background:#f2f6fc;border-color:#53575a}
+#googleSignIn svg{flex:none}
+#auth:has(#googleSignIn[aria-busy=true]) #submit:before{display:none}
+#googleSignIn[aria-busy=true] svg{display:none}
+#googleSignIn[aria-busy=true]:before{content:"";width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@media(prefers-reduced-motion:reduce){#googleSignIn[aria-busy=true]:before{animation:none}}
+#googleError:not(:empty){color:var(--danger);font-size:14px;margin-top:8px}
+.authDivider{display:flex;align-items:center;gap:10px;margin-top:10px;color:var(--quiet);font-size:13px}
+.authDivider:before,.authDivider:after{content:"";flex:1;border-top:1px solid var(--line)}
+#auth.withGoogle .shore{height:50px}
+#auth.withGoogle .shore img{width:36px;height:auto;margin-top:0}
+#auth.withGoogle .inner{padding:15px clamp(16px,5vw,28px) 18px}
+#auth.withGoogle #credentials{margin-top:0}
+#auth.withGoogle label[for=address]{margin-top:2px}
+#auth.withGoogle #submit{margin-top:12px;background:var(--pale);border-color:var(--line);color:var(--ink);box-shadow:none}
+#auth.withGoogle #submit:hover:not(:disabled){background:var(--soft);border-color:var(--blue)}
+#auth .switch{margin:10px 0}
+#auth .fine{padding-top:8px}
+#auth #soloHint{border:0;padding:0}
+#auth .authRules{font-size:12px;line-height:1.45}
 #credentials label{display:block;font-size:14px;font-weight:650;margin:14px 0 5px}
 .secret{position:relative}
 dialog input:not([type=checkbox]){appearance:none;display:block;border:1px solid #bdcde3;border-radius:9px;width:100%;font-size:16px;padding:0 13px;height:45px;color:var(--ink)}

@@ -1,5 +1,6 @@
 import { cookieHash, digest, hex, sessionQuery, validProof } from '../session.js'
 import { accountMailer } from '../account-mail.js'
+import { beginGoogle, finishGoogle, googleEnabled } from '../google-oidc.js'
 
 const sessionSeconds = 7 * 24 * 3600
 const windowSeconds = 600
@@ -74,6 +75,8 @@ async function boundedJson(request) {
 }
 
 const fields = {
+  googleStart: [],
+  googleFinish: ['state','code'],
   register: ['email', 'proof', 'createRecoveryKey'],
   login: ['email', 'proof'],
   logout: [],
@@ -107,7 +110,7 @@ async function limit(db, request, cohort, email, now, group) {
   const send = group === 'send'
   const [ipSlot, emailSlot] = await Promise.all([
     rateSlot(db, prefix + ':ip:' + ip, expiry, send ? 12 : 30),
-    rateSlot(db, prefix + ':email:' + email, expiry, send ? 3 : 8)
+    email && rateSlot(db, prefix + ':email:' + email, expiry, send ? 3 : 8)
   ])
   const [slot] = await db.batch([
     ipSlot,
@@ -118,7 +121,7 @@ async function limit(db, request, cohort, email, now, group) {
     db.prepare('DELETE FROM account_codes WHERE rowid IN ' +
       '(SELECT rowid FROM account_codes WHERE expires_at<=? LIMIT 32)').bind(now)
   ])
-  if (!slot.results.length || !await emailSlot.first()) {
+  if (!slot.results.length || (emailSlot && !await emailSlot.first())) {
     return fail(429, 'rate_limited', { 'Retry-After': String(expiry - now) })
   }
 }
@@ -342,7 +345,37 @@ async function account(context) {
   const needsSession = ['requestVerification','verifyEmail','generateRecoveryKey','revokeRecoveryKey'].includes(action)
   const user = (read || needsSession) && previous
     ? await db.prepare(sessionQuery).bind(previous, now, cohort).first() : null
-  if (read) return reply(200, status(user, !!mailer), !user && previous ? cookie(name, '') : {})
+  const google = googleEnabled(env, url, cohort)
+  if (read) {
+    const data = status(user, !!mailer)
+    if (google && (env.GOOGLE_ROLLOUT !== 'preview' || request.headers.get('X-PaperHarbor-Preview') === 'google')) {
+      data.googleAvailable = true
+    }
+    if (google && user) {
+      const link = await db.prepare('SELECT initial_salt FROM account_google WHERE user_id=?').bind(user.id).first()
+      data.user.googleLinked = !!link
+      data.user.googleOnly = link?.initial_salt === user.salt
+    }
+    return reply(200, data, !user && previous ? cookie(name, '') : {})
+  }
+  if (action === 'googleStart' || action === 'googleFinish') {
+    if (!google) return fail(403, 'forbidden')
+    const blocked = await limit(db, request, cohort, null, now, action)
+    if (blocked) return blocked
+    if (action === 'googleStart') {
+      const flow = await beginGoogle(env, now)
+      return reply(200, { url: flow.url }, { 'Set-Cookie': flow.cookie })
+    }
+    try {
+      const result = await finishGoogle({ env, request, input, now, previous })
+      const response = reply(200, { created: result.created, userId: result.userId }, cookie(name, result.token))
+      response.headers.append('Set-Cookie', result.clear)
+      return response
+    } catch (e) {
+      if (['link_required','account_conflict'].includes(e?.message)) return fail(409, e.message)
+      return fail(401, 'unavailable')
+    }
+  }
   if (needsSession && !user) return fail(401, 'sign_in_required')
   if (action === 'logout') {
     if (previous) await db.prepare(

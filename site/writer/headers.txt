@@ -8,6 +8,13 @@
   Cache-Control: public, no-transform, max-age=0, must-revalidate
 /refunds/
   Cache-Control: public, no-transform, max-age=0, must-revalidate
+/auth/google/*
+  Cache-Control: private, no-store
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  X-Robots-Tag: noindex, nofollow
+  Content-Security-Policy: default-src 'none'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
 /write/
   Cache-Control: public, no-transform, max-age=0, must-revalidate
 /write/*

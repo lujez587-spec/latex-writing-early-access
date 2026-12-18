@@ -29,6 +29,7 @@
     "codemirror-lang-latex": "0.6.2",
     "esbuild": "0.28.2",
     "fflate": "0.8.4",
+    "jose": "6.3.1",
     "lucide": "0.577.0",
     "pdfjs-dist": "5.4.624"
   }

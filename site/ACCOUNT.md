@@ -30,6 +30,15 @@ env.ACCOUNT_TEST_MAILBOX = async ({ email, code, purpose }) => {
 
 收件箱是测试代码持有的内存数组，`purpose` 取 `verify` 或 `reset`。仅回环地址的测试组接受函数注入，不接受客户端参数。不要打印验证码、开放读取收件箱的 HTTP 路由或在正式环境设置测试回调。测试提供 `waitUntil` 时，须先等后台任务结束再取码。重置密码时需发送请求验证码时拿到的 Cookie。
 
+## Google 登录
+
+登录和注册共用一个 Google 入口，邮箱密码仍可单独使用。邮件中的验证码只用于验证邮箱与重置密码。Google 账号第一次登录不需要创建密码。需要设置密码时，可从邮箱密码登录的找回流程完成。
+
+1. 在 `LIST` 上先执行 `analytics/accounts.sql`，再执行可重复的 `analytics/google.sql`。新表 `account_google` 使用唯一的 Google `sub` 对应唯一的既有用户 ID，不改变草稿、云备份和订阅的归属。
+2. 在 Google Auth Platform 为 PaperHarbor 新建网站类型客户端，登记精确回调地址 `https://paperharbor.org/auth/google/`。只请求 `openid email`，不接入 Gmail 或 Drive。正式站的 Pages Secrets 配置 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`，不放入前端环境文件。缺失时只展示原登录。初次验证可设置 `GOOGLE_ROLLOUT=preview` 构建，只在 `/write/?solo=start&preview=google` 等显式预览入口显示按钮。此开关只管按钮显示，登录仍须完整授权。正常构建移除该变量后公开。QA、旧域名和其他预览域均禁用 Google。
+3. 原编辑器向同源 `/api/account` 发起 `googleStart`。服务器生成随机状态、nonce 和 PKCE S256，浏览器用专属 HttpOnly Cookie 保存 10 分钟。回调页清除地址参数并通过独立 BroadcastChannel 将临时授权码交还发起页面。`googleFinish` 核对状态、换码、验证 Google 公钥签名和身份声明，写入原有 7 天会话。不要记录授权码、凭据、Cookie 或令牌。
+4. 已绑定用户按稳定标识登录。首次关联仅对已验证的同名 Gmail 自动进行。旧 Workspace 账号须先用密码登录并验证邮箱，再从账户菜单关联匹配的 Workspace 身份。第三方邮箱新账号仍需验证邮箱才能使用 Solo，找回密码后旧的临时 Google 绑定失效。发生冲突时保留原账号，拒绝跨账号合并。
+
 ## 客户端协议
 
 所有请求均同源，POST 使用 JSON，最多 2048 字节。POST 检查 Origin，浏览器不能跨站提交。非浏览器客户端仍能自行设置请求头。客户端用 [passwordProof](writer/proof.js) 计算凭据。不要把明文密码、proof、验证码或恢复密钥放入网址、日志、分析事件或浏览器长期存储。
@@ -56,7 +65,7 @@ env.ACCOUNT_TEST_MAILBOX = async ({ email, code, purpose }) => {
 
 ## 保护措施与限制
 
-- 浏览器使用 NFC 密码、站点标记和规范化邮箱，通过 PBKDF2-HMAC-SHA-256 派生 256 位 proof，迭代 600,000 次。表单应要求至少 15 个字符并允许长口令。服务端只能验证 proof 格式，无法检查原始密码强度或证明浏览器做了派生。proof 本身可登录，必须像密码一样保密。
+- 浏览器使用 NFC 密码、站点标记和规范化邮箱，通过 PBKDF2-HMAC-SHA-256 派生 256 位 proof，迭代 600,000 次。注册和重置表单要求至少 8 个字符，建议采用更长、独立的密码。旧账号登录无需修改密码。服务端只能验证 proof 格式，无法检查原始密码强度或证明浏览器做了派生。proof 本身可登录，必须像密码一样保密。
 - 服务端用 128 位随机盐对 proof 再做 10,000 次 PBKDF2-HMAC-SHA-256，并计算固定消息的 HMAC。D1 保存盐、版本和验证值。使用 WebCrypto verify，不额外使用服务端密码 pepper。密码重置会更换随机盐，登录在创建会话时再次核对盐，防止并发旧密码登录绕过撤销。修改版本、邮箱或前端盐之前应安排迁移。
 - 会话令牌和重置浏览器令牌均为 256 位随机值，仅通过 `__Host-` Cookie 下发，Secure、HttpOnly、SameSite=Strict、Path=/，会话有效期 7 天。D1 保存令牌散列。删除账号行会级联清除关联记录，本机草稿保留。
 - 邮件码使用无偏的 8 位随机数字，保留前导零，有效期 10 分钟，每码最多 5 次错误尝试。HMAC-SHA-256 绑定测试组或正式组、邮箱、用途及浏览器令牌或登录会话。恢复密钥为 256 位随机数，输入时忽略连字符、空格和大小写，只持久化绑定组别和邮箱的 SHA-256 散列。密钥直至替换、撤销或重置时失效。重置、凭据更新和撤销在一个 [D1 批处理事务](https://developers.cloudflare.com/d1/worker-api/d1-database/) 完成。

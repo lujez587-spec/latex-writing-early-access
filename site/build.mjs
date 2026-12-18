@@ -381,6 +381,7 @@ await Promise.all([
   buildPolicies(dist, siteOrigin, motion),
   writeFile(new URL('_routes.json', dist), JSON.stringify({ version: 1, include: ['/api/account', vault && '/api/vault', solo && '/api/subscription', solo && '/api/waffo', metrics && '/api/event', metrics && '/api/journey', nativeList && '/api/waitlist'].filter(Boolean), exclude: [] })),
   cp(new URL('assets/', src), new URL('assets/', dist), { recursive: true }),
+  cp(new URL('auth/', src), new URL('auth/', dist), { recursive: true }),
   writeFile(new URL('index.html', dist), home),
   writeFile(new URL('404.html', dist), notFound),
   writeFile(new URL(`${articlePath}index.html`, dist), article),
@@ -447,6 +448,7 @@ if (process.argv.includes('--pages')) {
     config.r2_buckets = [{ binding: 'VAULT', bucket_name: bucket }];
     Object.assign(config.vars, { VAULT_ENABLED: '1', VAULT_MODE: vaultMode });
   }
+  if (process.env.GOOGLE_ROLLOUT === 'preview') config.vars.GOOGLE_ROLLOUT = 'preview';
   if (solo) Object.assign(config.vars, {
     WAFFO_MODE: solo.mode, WAFFO_STORE_ID: process.env.WAFFO_STORE_ID, WAFFO_PRODUCT_ID: process.env.WAFFO_PRODUCT_ID
   });

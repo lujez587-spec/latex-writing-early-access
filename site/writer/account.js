@@ -1,18 +1,26 @@
 import {passwordProof} from './proof.js'
+import {googleSignIn} from './google.js'
 
 const el=id=>document.getElementById(id)
 export const qa=new URLSearchParams(location.search).get('qa')==='1'
 const endpoint='/api/account'+(qa?'?qa=1':'')
+const preview=new URLSearchParams(location.search).get('preview')==='google'&&!qa
 let mail=false
+let googleAvailable=false
+const providers=new EventTarget()
 async function call(body){
   const r=await fetch(endpoint,{
-    method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},
+    method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:preview?{'X-PaperHarbor-Preview':'google'}:{},
     cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(20000),
     body:body?JSON.stringify({...body,test:qa}):undefined
   })
   const data=await r.json()
   if(typeof data.mailAvailable==='boolean')mail=data.mailAvailable
   if(!r.ok||!data.ok)throw new Error(data.error||'unavailable')
+  if(!body&&googleAvailable!==(data.googleAvailable===true)){
+    googleAvailable=data.googleAvailable===true
+    providers.dispatchEvent(new Event('change'))
+  }
   return data
 }
 export const session=async()=>(await call()).user
@@ -33,7 +41,13 @@ const focus=field=>field.focus({preventScroll:true})
 const problem=e=>messages[e.message]||'Couldn’t reach your account. Your paper is still here. Try again.'
 const cleanCode=value=>value.replace(/[\s-]/g,'')
 const validCode=value=>/^\d{8}$/.test(value)
-const phrase='Use 15 or more characters. A short phrase works well.'
+const minPassword=8
+const googleMessages={
+  popup_blocked:'Allow pop-ups for PaperHarbor, then try Google again.',
+  link_required:'Log in with your existing password first. Check your email verification in Account.',
+  account_conflict:'This Google account could not be matched. Try the sign-in method you used before.',
+  unavailable:'Google sign-in is unavailable. Try again or continue with email.'
+}
 function reveal(input,shown){
   input.type=shown?'text':'password'
   el('reveal').setAttribute('aria-label',shown?'Hide password':'Show password')
@@ -42,6 +56,8 @@ function reveal(input,shown){
 export function authDialog(record=()=>{}){
   const dialog=el('auth'),form=el('credentials'),email=el('address'),pass=el('pass')
   const token=el('token'),submit=el('submit'),error=el('accountError')
+  const googleButton=el('googleSignIn'),googleError=el('googleError')
+  let googleAttempt,committing=false
   let intent,go,resolve,solo,busy=false,revision=0
   function soloIntro(){
     if(solo.route==='return')return 'Log in with the account you used at checkout.'
@@ -62,7 +78,19 @@ export function authDialog(record=()=>{}){
   }
   function reset(){
     error.textContent=''
+    googleError.textContent=''
     for(const field of [email,pass,token])field.removeAttribute('aria-invalid')
+  }
+  function showProviders(){
+    const show=googleAvailable&&!qa&&(intent==='login'||intent==='register')
+    toggle('googleOption',show)
+    toggle('authRules',intent==='register'||show)
+    dialog.classList.toggle('withGoogle',show)
+  }
+  providers.addEventListener('change',showProviders)
+  function lockControls(){
+    for(const field of form.elements)field.disabled=busy
+    googleButton.disabled=el('flip').disabled=busy
   }
   function report(msg,field){
     error.textContent=msg
@@ -81,15 +109,14 @@ export function authDialog(record=()=>{}){
       ask?'We’ll email a code if this address has an account.':
       key?'Use the recovery key you saved for this account.':
       'If this account exists, enter the latest email code here within 10 minutes.')
-    toggle('authRules',create)
+    showProviders()
     toggle('draftHint',!solo&&(login||create))
-    toggle('soloHint',forSolo&&login)
+    toggle('soloHint',forSolo)
     toggle('authSwitch',!(login&&solo?.route==='return'))
     toggle('tokenField',key||code)
     toggle('passwordGroup',!ask)
     toggle('forgot',login)
     toggle('passHint',!ask&&!login)
-    label('passHint',phrase)
     label('passLabel',key||code?'New password':'Password')
     label('tokenLabel',key?'Recovery key':'Email code')
     token.type=key?'password':'text'
@@ -97,8 +124,8 @@ export function authDialog(record=()=>{}){
     token.placeholder=key?'Paste your key':'8 digits'
     token.autocomplete=key?'off':'one-time-code'
     pass.autocomplete=login?'current-password':'new-password'
-    pass.placeholder=login?'Your password':'15+ characters'
-    pass.minLength=login?1:15
+    pass.placeholder=login?'Your password':''
+    pass.minLength=login?1:minPassword
     email.readOnly=code
     toggle('resetMethod',ask||code||(key&&mail))
     label('resetMethod',key?'Use an email code':'Use a recovery key')
@@ -107,8 +134,7 @@ export function authDialog(record=()=>{}){
       login?(go?'Log in & open editor':'Log in'):create?(go?'Create account & open editor':'Create free account'):ask?'Email me a code':'Reset password & log in'
     el('flip').previousElementSibling.textContent=login?'New to PaperHarbor?':create?'Already registered?':''
     label('flip',login?'Create account':create?'Log in':'Back to login')
-    for(const field of form.elements)field.disabled=busy
-    el('flip').disabled=busy
+    lockControls()
   }
   function switchTo(mode){
     pass.value='';token.value=''
@@ -120,10 +146,13 @@ export function authDialog(record=()=>{}){
       heading.animate([{opacity:.55,transform:'translateY(3px)'},{opacity:1,transform:'none'}],
         {duration:parseFloat(getComputedStyle(dialog).getPropertyValue('--ph-mid'))||180,easing:'ease-out'})
     }
-    focus(!email.value||mode==='request'?email:mode==='key'||mode==='code'?token:pass)
+    focus(!el('googleOption').hidden?googleButton:!email.value||mode==='request'?email:mode==='key'||mode==='code'?token:pass)
   }
   function close(result=null){
+    if(committing&&!result)return
     revision++
+    googleAttempt?.abort()
+    googleAttempt=undefined
     dialog.close()
     form.reset()
     resolve?.(result)
@@ -137,6 +166,39 @@ export function authDialog(record=()=>{}){
   el('resetMethod').onclick=()=>switchTo(intent==='key'?'request':'key')
   el('resendReset').onclick=()=>{switchTo('request');form.requestSubmit()}
   el('reveal').onclick=()=>reveal(pass,pass.type==='password')
+  googleButton.onclick=async()=>{
+    if(busy||el('googleOption').hidden)return
+    const ticket=revision
+    googleAttempt=new AbortController()
+    busy=true
+    reset()
+    lockControls()
+    googleButton.setAttribute('aria-busy','true')
+    try{
+      const {created,userId}=await googleSignIn(googleAttempt.signal,()=>{
+        committing=el('closeAuth').disabled=true
+      })
+      if(ticket!==revision)return
+      const user=await session()
+      if(ticket!==revision)return
+      if(!user?.id||user.id!==userId)throw new Error('cookies')
+      record(created?'signup_complete':'login_complete')
+      committing=el('closeAuth').disabled=false
+      close(user)
+    }catch(err){
+      if(ticket!==revision)return
+      if(err.message!=='cancelled')googleError.textContent=googleMessages[err.message]||problem(err)
+    }finally{
+      if(ticket===revision){
+        committing=el('closeAuth').disabled=false
+        busy=false
+        googleAttempt=undefined
+        lockControls()
+        googleButton.removeAttribute('aria-busy')
+        focus(el('googleOption').hidden?email:googleButton)
+      }
+    }
+  }
   form.oninput=reset
   form.onsubmit=async e=>{
     e.preventDefault()
@@ -148,7 +210,12 @@ export function authDialog(record=()=>{}){
     if(key&&!/^[a-f0-9]{64}$/i.test(secret))return report('Paste the full recovery key.',token)
     if(code&&!validCode(secret))return report('Enter the 8 digits from the email.',token)
     if(mode!=='request'&&!pass.value)return report('Enter your password.',pass)
-    if((claim||mode==='register')&&Array.from(pass.value).length<15)return report('Try a phrase with at least 15 characters.',pass)
+    if((claim||mode==='register')&&Array.from(pass.value).length<minPassword){
+      reset()
+      pass.setAttribute('aria-invalid','true')
+      focus(pass)
+      return
+    }
     const ticket=revision
     busy=true
     paint(mode)
@@ -189,10 +256,11 @@ export function authDialog(record=()=>{}){
       if(intent==='login'||intent==='register')showSoloIntro()
     })
     reveal(pass,false)
+    googleButton.removeAttribute('aria-busy')
     paint(mode)
     dialog.showModal()
     if(mode==='register')record('signup_view')
-    focus(email)
+    focus(el('googleOption').hidden?email:googleButton)
   })
 }
 
@@ -289,9 +357,29 @@ export function accountTools(getUser,identify,closeMenu){
     else {paint('result');label('keyValue',answer.recoveryKey)}
   }
   el('keySettings').onclick=()=>open('key')
+  const connect=el('connectGoogle')
+  connect.onclick=async()=>{
+    const current=getUser()
+    if(!current?.emailVerified||connect.disabled)return
+    connect.disabled=true
+    connect.textContent='Connecting…'
+    const status=el('logoutMessage')
+    status.textContent=''
+    try{
+      const {userId}=await googleSignIn(new AbortController().signal,()=>{})
+      const user=await session()
+      if(!user||user.id!==userId||user.id!==current.id||getUser()?.id!==current.id)throw Error('account_conflict')
+      identify(user)
+      status.textContent='Google connected.'
+    }catch(err){
+      if(err.message!=='cancelled')status.textContent=err.message==='link_required'?'Use a Google Workspace account with the same email.':googleMessages[err.message]||problem(err)
+    }finally{connect.disabled=false;connect.textContent='Connect Google'}
+  }
   el('emailSettings').onclick=()=>open('verify')
   el('protect').onclick=()=>open(mail?'verify':'key')
   return user=>{
+    toggle('keySettings',!user?.googleOnly)
+    toggle('connectGoogle',googleAvailable&&!qa&&user?.emailVerified&&user.googleLinked===false&&!user.email.endsWith('@gmail.com'))
     toggle('emailSettings',!!user&&(mail||user.emailVerified))
     el('emailSettings').disabled=!!user?.emailVerified
     el('emailSettings').firstChild.nodeValue=user?.emailVerified?'Email verified':'Verify email'

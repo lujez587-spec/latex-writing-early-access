@@ -22,7 +22,8 @@ const pages = {
     title: 'Privacy policy',
     intro: 'Your drafts stay in the browser until you choose to back them up or export them. Signing in on another device does not transfer your library.',
     sections: [
-      ['Account and billing data', 'PaperHarbor stores your email address, a salted password verifier, email verification status and session records. A secure session cookie keeps you signed in for up to seven days. PaperHarbor uses a random buyer reference, subscription identifiers, payment status and the access end date to manage Solo.'],
+      ['Account and billing data', 'PaperHarbor stores your email address, email verification status and session records. For password sign-in we store a salted password verifier. A secure session cookie keeps you signed in for up to seven days. PaperHarbor uses a random buyer reference, subscription identifiers, payment status and the access end date to manage Solo.'],
+      ['Google sign-in', 'If you choose Google, Google receives your sign-in request and shares an account identifier, email address and verification details with us. We use these details to create or find your account and store the identifier until the account is deleted. A temporary security cookie expires within ten minutes. We do not request access to Gmail, Drive or your documents. You can revoke access in your <a href="https://myaccount.google.com/connections">Google Account</a>. Contact us to remove your PaperHarbor account.'],
       ['What a backup contains', 'Your browser encrypts your papers and attachments before upload. PaperHarbor stores the encrypted backup with account-linked records such as its creation time, size and identifier. Your backup key stays with you. Resetting your password cannot recover it.'],
       ['Downloads and deletion', 'You can review, restore or delete saved backups from Backups. An exported .paperharbor library file contains readable documents. Store it somewhere private. People with access to this browser profile may also be able to read local drafts.'],
       ['Requests and support', 'If you join a waitlist or ask about a plan, we record your email, plan, date and stated interest, along with available referral, campaign and offer details. We use these to respond and understand demand. Optional in-editor feedback records your selected answer. Support correspondence includes the address and details you choose to send.'],
@@ -72,7 +73,7 @@ export async function buildPolicies(dist, origin, motion='') {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <title>${page.title} | PaperHarbor</title>${canonical}<link rel="stylesheet" href="/assets/policies.css"><link rel="icon" href="/assets/mark.svg"></head>
 <body><header><a class="brand" href="/"><img src="/assets/mark.svg" alt="" width="39" height="36">PaperHarbor</a></header>
-<main><h1>${page.title}</h1><p>Version 1.0 · Effective <time datetime="2026-12-16">December 16, 2026</time></p><p class="intro">${page.intro}</p>${sections}</main>
+<main><h1>${page.title}</h1><p>${page===pages.privacy?'Version 1.1 · Effective <time datetime="2026-12-18">December 18, 2026</time>':'Version 1.0 · Effective <time datetime="2026-12-16">December 16, 2026</time>'}</p><p class="intro">${page.intro}</p>${sections}</main>
 <footer><nav aria-label="Policies">${nav}</nav><p>Customer support · <!--email_off--><a href="mailto:hello@paperharbor.org">hello@paperharbor.org</a><!--/email_off--></p></footer></body></html>`;
     const directory = new URL(slug + '/', dist);
     await mkdir(directory, { recursive: true });
