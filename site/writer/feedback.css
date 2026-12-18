@@ -93,3 +93,49 @@
 #feedbackStatus.failed { color: var(--danger); }
 #downloadFeedback :is(button, a):not([aria-disabled=true]):hover { background: var(--soft); }
 .feedbackChoices button[aria-busy=true] { color: var(--blue); border-color: currentColor; }
+
+.feedbackBar:has(#feedbackUpgrade:not([hidden])) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding-block: 3px;
+}
+
+#feedbackUpgrade {
+  grid-area: 1 / 2;
+  justify-self: end;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.feedbackBar:has(#feedbackUpgrade:not([hidden])) #feedbackDismiss { grid-area: 1 / 3; }
+#feedbackUpgradeCopy strong { color: var(--ink); }
+#feedbackUpgradeStatus { color: var(--danger); }
+
+#downloadFeedback #feedbackGetSolo {
+  min-height: 34px;
+  padding: 0 8px;
+  gap: 4px;
+  border: 1px solid #174fc9;
+  border-radius: 8px;
+  background: #1855d9;
+  color: white;
+  white-space: nowrap;
+}
+
+#downloadFeedback #feedbackGetSolo:not([aria-disabled=true]):hover { background: #1049bd; color: white; }
+#feedbackGetSolo[aria-busy=true] { cursor: wait; opacity: .65; }
+
+@media (max-width: 650px) {
+  .feedbackBar:has(#feedbackUpgrade:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto; }
+  #feedbackUpgrade { grid-area: 1 / 1; justify-self: stretch; }
+  #feedbackUpgradeCopy strong { display: block; }
+  .feedbackBar:has(#feedbackUpgrade:not([hidden])) #feedbackDismiss { grid-area: 1 / 2; }
+  /* The account menu still has Give feedback. Keep just one action on small screens. */
+  .feedbackBar:has(#feedbackUpgrade:not([hidden])) :is(#feedbackOpen, #feedbackThanks) { display: none; }
+}
+
+@media (pointer: coarse) {
+  #downloadFeedback #feedbackGetSolo { min-height: 44px; }
+}

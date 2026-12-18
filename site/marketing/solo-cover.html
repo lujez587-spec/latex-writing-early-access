@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>PaperHarbor Solo · Checkout cover</title>
+<!-- Render at 1200 × 630, 1x. Keep the central motif clear of square thumbnail crops. -->
+<style>
+  body { margin: 0; }
+  main {
+    width: 1200px; height: 630px; position: relative; overflow: hidden;
+    background: linear-gradient(#ecf6ff 0%, #f9fcff 34%, #d6ebff 70%, #f2f8ff 100%);
+  }
+  .coast { position: absolute; left: 0; width: 1200px; top: 108px; height: 480px; }
+  .boat { position: absolute; width: 318px; left: 441px; top: 141px; }
+  .ripples { position: absolute; width: 478px; left: 361px; top: 376px; }
+</style>
+<main aria-label="PaperHarbor Solo">
+  <img class="coast" src="../src/assets/coast.svg" alt="">
+  <svg class="ripples" viewBox="0 0 478 102" fill="none" stroke-linecap="round" stroke-width="4">
+    <path d="M14 27h86m15 0h241m21 0h73M102 69h104m18 0h137M185 86h85" stroke="#fff" opacity=".88"/>
+    <path d="M71 37h57m14 0h160m14 0h70M154 52h73m20 0h88M187 78h81" stroke="#609aef" opacity=".48"/>
+    <path d="M148 34h121m9 0h55M127 44h92m14 0h68M200 60h80" stroke="#235cc1" opacity=".38"/>
+  </svg>
+  <img class="boat" src="../src/assets/mark.svg" alt="PaperHarbor paper boat">
+</main>
+</html>

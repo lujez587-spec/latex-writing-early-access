@@ -85,7 +85,8 @@ async function handle({ request, env }) {
   const client = gateway(env)
   const fresh = await reconcile(env, client, claimed, checkout)
   if (action === 'refresh') return status()
-  if ((await member(request, env))?.id !== user.id) return fail(401, 'unauthorized')
+  const confirmed = await member(request, env, { includeEmail: checkout })
+  if (confirmed?.id !== user.id || !confirmed.emailVerified) return fail(401, 'unauthorized')
   if (checkout) {
     if (fresh.managed || (await access(env, user)).active) return fail(409, 'already_subscribed')
     // Reserve before creating a bearer URL. Do not cache or persist it. Keep
@@ -95,7 +96,7 @@ async function handle({ request, env }) {
       .bind(row.reference, fresh.revision).first()
     if (!reserved) return fail(409, 'checkout_pending')
   } else if (!fresh.managed) return fail(409, 'no_subscription')
-  const url = await hostedLink(env, client, fresh, checkout)
+  const url = await hostedLink(env, client, fresh, checkout, confirmed.email)
   const current = await member(request, env)
   if (current?.id !== user.id || !current.emailVerified) return fail(401, 'unauthorized')
   return ok({ url })

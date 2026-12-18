@@ -164,6 +164,13 @@ details p{font-size:16px;padding:0 30px 21px 0;margin-top:-6px}
 .plan-featured h3,.plan-featured .price strong{color:var(--blue)}
 .plan-note{color:var(--muted);font-size:13px;line-height:1.5;margin:auto 0 16px;border-top:1px solid var(--rule);padding-top:12px;text-wrap:pretty}
 .plan-note+.plan-button{margin-top:0}
+.plan-button[aria-busy=true]{cursor:progress}
+.plan-button[aria-busy=true] span{display:none}
+#solo-status{grid-column:1/-1;margin:10px 0 0;font-size:14px;line-height:1.4;color:var(--ink)}
+.solo-auth{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;border:0;padding:0;margin:0;background:transparent}
+.solo-auth::backdrop{background:#081e3e92}
+.solo-auth iframe{display:block;border:0;width:100%;height:100%}
+html:has(.solo-auth[open]){overflow:hidden}
 .self-host-note{text-align:center;font-size:15px;color:var(--muted);margin-top:26px;text-wrap:balance}
 .self-host-note a{display:inline-block;font-weight:600}
 .payment-status{text-align:center;margin-top:23px;color:var(--muted)}

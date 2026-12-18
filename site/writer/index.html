@@ -129,7 +129,14 @@
               <span>Cloud backup and collaboration are planned.</span>
               <a href="/?from=writer#pricing" target="_blank" rel="noopener" data-writer-plans aria-label="Hosting plans and pricing (opens in a new tab)">Plans &amp; pricing<i data-icon="arrow-up-right"></i></a>
             </div>
-            <button type="button" id="feedbackDismiss" aria-label="Dismiss feedback" title="Dismiss feedback"><i data-icon="x"></i></button>
+            <div id="feedbackUpgrade" hidden>
+              <div>
+                <p id="feedbackUpgradeCopy"><strong>Keep 5 encrypted cloud backups.</strong> $7/month · Auto-renews · Cancel anytime</p>
+                <p id="feedbackUpgradeStatus" role="status"></p>
+              </div>
+              <button type="button" id="feedbackGetSolo" aria-describedby="feedbackUpgradeCopy">Get Solo<i data-icon="arrow-up-right"></i></button>
+            </div>
+            <button type="button" id="feedbackDismiss" aria-label="Dismiss this bar" title="Dismiss"><i data-icon="x"></i></button>
           </div>
           <div id="feedbackQuestion" hidden>
             <p id="feedbackStatus" role="status">What worked or could be better?</p>

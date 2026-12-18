@@ -60,6 +60,7 @@ export function authDialog(record=()=>{}){
   let googleAttempt,committing=false
   let intent,go,resolve,solo,busy=false,revision=0
   function soloIntro(){
+    if(solo.route==='checkout')return intent==='register'?'Create an account to continue to checkout.':'Log in to continue to checkout.'
     if(solo.route==='return')return 'Log in with the account you used at checkout.'
     if(solo.info?.checkout===false){
       if(!solo.info.canNotify)return 'Questions about Solo? Contact hello@paperharbor.org.'
@@ -131,6 +132,7 @@ export function authDialog(record=()=>{}){
     label('resetMethod',key?'Use an email code':'Use a recovery key')
     toggle('resendReset',code)
     submit.querySelector('span').textContent=busy?(login?'Logging in…':ask?'Requesting code…':create?'Creating account…':'Updating password…'):
+      forSolo&&solo.route==='checkout'?(login?'Log in & continue':'Create account & continue'):
       login?(go?'Log in & open editor':'Log in'):create?(go?'Create account & open editor':'Create free account'):ask?'Email me a code':'Reset password & log in'
     el('flip').previousElementSibling.textContent=login?'New to PaperHarbor?':create?'Already registered?':''
     label('flip',login?'Create account':create?'Log in':'Back to login')

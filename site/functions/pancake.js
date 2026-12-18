@@ -177,11 +177,14 @@ export async function reconcile(env, client, row, checkout = false) {
   throw Error('conflict')
 }
 
-export async function hostedLink(env, client, row, checkout) {
+export async function hostedLink(env, client, row, checkout, buyerEmail) {
   const buyerIdentity = row.buyer
+  // Only prefill the receipt. The opaque buyer and order IDs own the subscription.
+  if (checkout && !buyerEmail) throw Error('missing_verified_email')
   const result = checkout
     ? await client.checkout.authenticated.create({
         productId: env.WAFFO_PRODUCT_ID, currency: 'USD', buyerIdentity, withTrial: false,
+        buyerEmail, lockBuyerEmail: false,
         allowPromotionCodes: false, orderMerchantExternalId: row.reference,
         expiresInSeconds: 300, successUrl: env.SITE_ORIGIN + '/write/?solo=return'
       }, { idempotencyKey: crypto.randomUUID() })

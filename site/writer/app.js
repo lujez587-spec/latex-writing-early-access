@@ -1,5 +1,6 @@
 import {authDialog,session,signOut,qa,accountTools} from './account.js'
 import {setupFeedback} from './feedback.js'
+import {exportOffer} from './solo.js'
 import {startJourney} from '../journey.js'
 import {editorLayout,setPane} from './workspace.js'
 import {safety} from './safety.js'
@@ -20,7 +21,7 @@ const label=(id,value)=>setText(el(id).querySelector('span'),value)
 const press=(buttons,active)=>buttons.forEach(b=>b.setAttribute('aria-pressed',String(active(b))))
 function notice(value=''){text('notice',value);show('notice',!!value)}
 const {record,passToPlans,enabled}=startJourney('writer',__PH_EVENTS__,qa)
-const feedback=setupFeedback(record,qa,enabled)
+const feedback=setupFeedback(record,qa,enabled,exportOffer(__PH_SOLO__,qa,()=>account,record))
 for(const a of all('a[data-writer-plans]')){
   a.addEventListener('click',passToPlans)
   a.addEventListener('auxclick',e=>{if(e.button===1)passToPlans()})
@@ -49,6 +50,7 @@ const nameOf=p=>p.source.match(/^[ \t]*\\title\s*\{([^{}\n]{1,160})\}/m)?.[1]?.t
 const titleOf=p=>(p.recovered?'Copy · ':'')+nameOf(p).slice(0,100)
 const loggedIn=()=>!!account?.id
 function identity(user){
+  if(account?.id!==user?.id||account?.emailVerified!==user?.emailVerified)feedback.reset()
   if(account&&user?.id!==account.id)copies.stop()
   account=user
   updateSecurity(user)

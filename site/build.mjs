@@ -391,7 +391,7 @@ await Promise.all([
     : rm(new URL('sitemap.xml', dist), { force: true }),
 ]);
 await build({entryPoints:[new URL('assets/site.js',src).pathname],bundle:true,format:'iife',minify:true,
-  define:{__PH_PVUV__:JSON.stringify(pvuv)},
+  define:{__PH_PVUV__:JSON.stringify(pvuv),__PH_SELLING__:JSON.stringify(selling)},
   target:['chrome110','safari16','firefox115'],outfile:new URL('assets/site.js',dist).pathname});
 const pvWorker = new URL('assets/pvuv-worker.js',dist).pathname;
 if (pvuv) {
@@ -400,6 +400,22 @@ if (pvuv) {
 } else await rm(pvWorker,{force:true});
 await writeFile(new URL('assets/site.css', dist), siteStyles + motion);
 await buildWriter(pvuv, vault ? {mode:vaultMode, origin:siteOrigin} : null, solo, motion);
+// Reuse the exact writer login markup and icons, without loading the editor.
+const authPath = new URL('auth/solo/', dist);
+if (selling) {
+  const writer = await readFile(new URL('write/index.html',dist),'utf8');
+  const dialog = writer.match(/<dialog id="auth"[^>]*>[\s\S]*?<\/dialog>/)?.[0];
+  if (!dialog) throw Error('Missing checkout sign-in dialog');
+  await mkdir(authPath,{recursive:true});
+  await build({entryPoints:['writer/checkout-auth.js'],bundle:true,format:'iife',minify:true,
+    target:['chrome120','safari17.4','firefox128'],outfile:new URL('login.js',authPath).pathname});
+  await cp(new URL('writer/checkout-auth.css',import.meta.url),new URL('login.css',authPath));
+  await writeFile(new URL('index.html',authPath), `<!doctype html><html lang="en"><head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Sign in for Solo · PaperHarbor</title>
+    <link rel="stylesheet" href="/write/writer.css"><link rel="stylesheet" href="/auth/solo/login.css">
+    <script defer src="/auth/solo/login.js"></script></head><body>${dialog}</body></html>`);
+} else await rm(authPath,{force:true,recursive:true});
 // Pages may cache entry scripts for four hours after the HTML has changed.
 // Keep the stable paths, but give browsers a new URL when the bytes change.
 async function versionAssets(htmlPath, names) {
@@ -416,6 +432,7 @@ await Promise.all([
   versionAssets('index.html', ['assets/site.js']),
   versionAssets(articlePath+'index.html', ['assets/site.js']),
   versionAssets('write/index.html', ['write/app.js','write/writer.css']),
+  selling && versionAssets('auth/solo/index.html',['auth/solo/login.js','auth/solo/login.css','write/writer.css']),
 ]);
 if (siteOrigin === 'https://paperharbor.org') {
   // Never move old /write/ sessions automatically. IndexedDB is origin-scoped.

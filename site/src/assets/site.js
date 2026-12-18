@@ -1,6 +1,7 @@
 'use strict';
 import {startJourney,allowsMetrics} from '../../journey.js';
 import {offers} from '../../growth-config.js';
+import {pricingCheckout} from '../../pricing-checkout.js';
 
 // Some Pages edges still serve the former landing and guide as static 200s.
 // The editor has its own entry point and must stay on the original origin.
@@ -56,13 +57,14 @@ function writerUrl(path) {
 document.querySelectorAll('[data-write]').forEach(a=>a.href=writerUrl(a.href));
 // Refresh the navigation after a session change, including a back/forward restoration.
 const writerLogins = document.querySelectorAll('.git-link[data-write]');
+function showAccount(user) {
+  signedInEmail=user?.email||'';
+  writerLogins.forEach(link => { link.textContent = user ? 'My papers' : 'Log in'; });
+}
 window.addEventListener('pageshow', () => {
   fetch(writerUrl('/api/account'), { cache:'no-store' })
     .then(response => response.json())
-    .then(({ user }) => {
-      signedInEmail=user?.email||'';
-      writerLogins.forEach(link => { link.textContent = user ? 'My papers' : 'Log in'; });
-    })
+    .then(({ user }) => showAccount(user))
     .catch(() => {});
 });
 
@@ -114,6 +116,7 @@ const isPrivate = () => planField?.value === 'private';
 const soloLink = document.querySelector('a[data-price="solo"]');
 if (soloLink && form && soloLink.pathname === '/write/' && isTest) soloLink.href='#waitlist';
 if (soloLink && form && soloLink.pathname === '/write/' && !isTest) {
+  if (__PH_SELLING__ && location.origin==='https://paperharbor.org') pricingCheckout(soloLink,record,showAccount);
   const soloOption = planField.querySelector('option[value="solo"]');
   window.addEventListener('pageshow', async () => {
     try {

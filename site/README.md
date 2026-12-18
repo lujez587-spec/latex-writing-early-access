@@ -75,7 +75,8 @@ npm run report
 1. 在名单库 `LIST` 先应用 `analytics/accounts.sql` 和 `analytics/vault.sql`，再应用 `analytics/subscription.sql`。
 2. 正式构建设置 `SITE_URL=https://paperharbor.org`、`VAULT_MODE=invite`、私有 `VAULT_BUCKET`、`WAFFO_MODE=prod`、`WAFFO_STORE_ID` 和 `WAFFO_PRODUCT_ID`。由站主在 Pages Secrets 配置 `WAFFO_MERCHANT_ID` 和 `WAFFO_PRIVATE_KEY`，并在 Pancake 勾选确认、提交商户审核。正式收款须等密钥齐备且商户获批。
 3. 隔离沙盒使用正式域名、`WAFFO_MODE=test` 和 Pages Secrets 中的 `WAFFO_TEST_PRIVATE_KEY`、`WAFFO_TEST_USER_ID`。只有服务端指定且已验证邮箱的测试账号可结账。沙盒订单使用独立作用域。
-4. 已验证邮箱的用户在 **Backups → Cloud backup** 发起结账，由服务端核验付款并开通权益。生产模式缺密钥时，符合条件的账号可以主动登记开通通知，登记使用账号邮箱且不会扣费。用户可在 **Manage subscription** 停止下次续订，权益保留至已付周期结束。退款可在买家门户申请，按条款和适用权利审核。
+4. 点击首页 **Get Solo** 后，访客在原页登录，已验证邮箱的用户直接去收银台。只有主动开始结账时，服务端才会将已验证的账号邮箱传给 Waffo 预填收据地址。用户可以改收据邮箱，权益仍按随机买家编号和订单编号归属原账号，由服务端核验付款后开通。首次编辑并导出 PDF 后，符合条件的用户可在编辑器底栏进入结账。用户可在 **Backups → Cloud backup → Manage subscription** 停止下次续订。退款可在买家门户申请，按条款和适用权利审核。
+5. Waffo 商品封面使用 [1200 × 630 横图](marketing/paperharbor-solo.png)，店铺头像仍用方形标志。修改时在浏览器按原尺寸截取 [封面组件](marketing/solo-cover.html)，在商品后台替换。
 
 首次在新账号搭建时，先选定独立的 Pages 项目，在 `build.mjs` 调整项目名及链接。使用 `npx wrangler d1 create` 分别创建上述两库，填入各自 ID。仅在对应空库执行 `analytics/schema.sql`（事件）和 `analytics/waitlist.sql`（名单）。当前站点使用 Direct Upload，推送 GitHub 不会自动发布。
 

@@ -1,0 +1,3 @@
+html,body { background: transparent; color-scheme: normal; }
+body::before { content: none; }
+#auth::backdrop { background: transparent; }

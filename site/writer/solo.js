@@ -29,6 +29,40 @@ const errors={
   owner_mismatch:'The signed-in account changed. Reopen Backups from the account menu.',
   no_subscription:'No managed subscription was found. Check your status below.'
 }
+// Only run after a purchase CTA. Visiting an editor URL never creates a session.
+export async function checkoutUrl(id, signal){
+  const data=await subscription(id,'checkout',signal,'prod')
+  return paymentUrl(data.url)
+}
+export function exportOffer(config,qa,user,record){
+  if(!enabledSolo(config,location.origin,qa)||config.mode!=='prod')return
+  return {
+    async eligible(){
+      const current=user()
+      if(!current?.emailVerified)return false
+      const info=await subscription(current.id)
+      return user()?.id===current.id&&info.available===true&&info.active===false&&
+        info.managed===false&&Number.isFinite(info.checkoutUntil)&&info.checkoutUntil<=Date.now()/1000
+    },
+    async checkout(){
+      const current=user()
+      if(!current?.emailVerified)return false
+      const tab=window.open('about:blank','_blank')
+      if(!tab)return false
+      try{
+        tab.opener=null
+        tab.document.title='PaperHarbor Solo'
+        tab.document.body.textContent='Opening secure checkout…'
+        record('plan_click',{plan:'solo'})
+        const url=await checkoutUrl(current.id)
+        if(tab.closed||user()?.id!==current.id){tab.close();return false}
+        tab.location.replace(url)
+        record('payment_link_click',{plan:'solo'})
+        return true
+      }catch{tab.close();return false}
+    }
+  }
+}
 const el=id=>document.getElementById(id)
 export function soloBilling({config,owner,record,changed}){
   const panel=el('soloPanel'),action=el('soloAction'),refresh=el('soloRefresh'),link=el('soloLink')

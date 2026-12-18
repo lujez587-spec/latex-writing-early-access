@@ -230,6 +230,7 @@ test('Only verified same-origin sessions, exact owner, explicitly enabled mode a
   assert.equal((await call('checkout', { Origin: 'https://other.example' })).status, 403)
   assert.equal((await call('checkout', { 'X-PaperHarbor-Owner': 'other' })).status, 403)
   assert.equal((await call({ action: 'checkout', buyerIdentity: owner })).status, 400)
+  assert.equal((await call({ action: 'checkout', buyerEmail: 'other@example.org' })).status, 400)
   env.WAFFO_TEST_USER_ID = 'someone-else'
   assert.equal((await call()).available, false)
   assert.equal((await call('checkout')).status, 503)
@@ -254,7 +255,11 @@ test('Checkout binds opaque identity, restricts price/plan/trial, resists duplic
   assert.equal(session.body.successUrl, origin + '/write/?solo=return')
   assert.ok(session.headers['X-Idempotency-Key'])
   assert.ok(calls.every(c => c.headers['X-Merchant-Id'] === merchant && c.headers['X-Signature']))
-  assert.doesNotMatch(JSON.stringify(calls), new RegExp(owner + '|me@example'))
+  assert.doesNotMatch(JSON.stringify(calls), new RegExp(owner))
+  assert.equal(session.body.buyerEmail, 'me@example.org')
+  assert.equal(session.body.lockBuyerEmail, false)
+  assert.doesNotMatch(JSON.stringify(calls.filter(c => c !== session)), /me@example/)
+  assert.doesNotMatch(JSON.stringify([results, row(), session.headers]), /me@example/)
   assert.doesNotMatch(JSON.stringify(row()), /fake.jwt/)
   assert.equal((await call()).active, false)
   unlock()
@@ -296,7 +301,8 @@ test('Notification uses raw signatures, pinned mode/store/buyer, stable event ID
   assert.equal(await notify(kind), 401)
   env.WAFFO_MODE = 'test'
   assert.equal((await call()).active, false)
-  assert.equal(await notify(kind), 200)
+  // Editing the receipt address at checkout cannot redirect the entitlement.
+  assert.equal(await notify(kind, { data: { buyerEmail: 'receipts@example.org' } }), 200)
   assert.equal((await access(env, user)).until, until)
   const count = calls.length
   assert.equal(await notify(kind), 200)
@@ -319,6 +325,7 @@ test('Refresh recovers a missed event, portal reuses buyer, cancellation preserv
   unlock()
   assert.match((await call('portal')).url, /portal.*#token=/)
   assert.equal(calls.at(-1).body.buyerIdentity, row().buyer)
+  assert.doesNotMatch(JSON.stringify(calls.filter(c => !c.path.endsWith('/create-session'))), /me@example/)
   remote.subscriptionOrders = []
   assert.equal(await notify('subscription.canceled'), 200)
   assert.equal(await notify('subscription.activated'), 200)
