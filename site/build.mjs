@@ -16,13 +16,16 @@ const usePVUV = !!pvuvSite && process.env.CHECKOUT_MODE !== 'test';
 const siteOrigin = originUrl('SITE_URL');
 const solo = soloConfig(process.env, siteOrigin);
 const selling = solo?.mode === 'prod';
-// Send the first headings' glyphs with the styles so titles fit before the first paint.
-const [siteStyles, displayFont, motion] = await Promise.all([
+// Keep the hero glyphs and shared shoreline in the first response, once per page.
+const [siteStyles, displayFont, motion, coast] = await Promise.all([
   readFile(new URL('assets/site.css', src), 'utf8'),
   readFile(new URL('assets/newsreader-hero.woff2', src)),
   readFile(new URL('motion.css', import.meta.url), 'utf8'),
+  readFile(new URL('assets/coast.svg', src), 'utf8'),
 ]);
-const styles = siteStyles.replace('url("./newsreader-hero.woff2")', `url("data:font/woff2;base64,${displayFont.toString('base64')}")`);
+const styles = siteStyles
+  .replace('url("./newsreader-hero.woff2")', `url("data:font/woff2;base64,${displayFont.toString('base64')}")`)
+  .replace('url("./coast.svg")', `url("data:image/svg+xml,${encodeURIComponent(coast)}")`);
 
 const faqs = [
   {
