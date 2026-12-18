@@ -100,16 +100,19 @@ test('OAuth endpoint binds browser, state and PKCE, validates Google signatures 
   const finish = {action:'googleFinish',state:params.get('state'),code:'local-code'}
   const key = await generateKeyPair('RS256')
   const wrong = await generateKeyPair('RS256')
-  let signed, exchanges=0
+  let signed, exchanges=0, redirect=false
   t.mock.method(globalThis,'fetch',async (url,init)=>{
     if(String(url)==='https://www.googleapis.com/oauth2/v3/certs'){
       return Response.json({keys:[{...await exportJWK(key.publicKey),kid:'local',alg:'RS256'}]})
     }
     assert.equal(String(url),'https://oauth2.googleapis.com/token')
+    assert.equal(init.redirect, 'manual')
+    assert.equal(init.headers['Content-Type'], 'application/x-www-form-urlencoded')
     assert.equal(init.body.get('redirect_uri'),host+'/auth/google/')
     assert.equal(init.body.get('client_secret'),env.GOOGLE_CLIENT_SECRET)
     assert.equal(createHash('sha256').update(init.body.get('code_verifier')).digest('base64url'),params.get('code_challenge'))
     exchanges++
+    if (redirect) return Response.redirect('https://example.org/', 307)
     return Response.json({id_token:signed})
   })
   for(const [input, c] of [[finish,''],[{...finish,state:'other'},browser],[finish,browser.replace(/=\d+\./,'=1000000000.')]]){
@@ -126,6 +129,10 @@ test('OAuth endpoint binds browser, state and PKCE, validates Google signatures 
   }
   assert.equal(count('account_users'),0)
   signed = await sign()
+  redirect = true
+  assert.equal((await request(finish,browser)).ok,false)
+  assert.equal(count('account_users'),0)
+  redirect = false
   const success = await request(finish,browser)
   assert.equal(success.created,true)
   assert.match(success.cookies[0],/^__Host-ph-live=[a-f0-9]{64};/)

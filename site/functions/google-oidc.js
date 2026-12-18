@@ -43,8 +43,11 @@ export async function finishGoogle({ env, request, input, now, previous }) {
       parts[2] !== input.state || typeof input.code !== 'string' ||
       !/^[!-~]{1,1200}$/.test(input.code)) throw Error('invalid_flow')
   const verifier = parts[3]
+  // This Workers compatibility date only supports manual and follow.
+  // Never forward the client secret. Reject all redirects below.
   const response = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST', signal: AbortSignal.timeout(10000), redirect: 'error',
+    method: 'POST', signal: AbortSignal.timeout(10000), redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       code: input.code, code_verifier: verifier, client_id: env.GOOGLE_CLIENT_ID,
       client_secret: env.GOOGLE_CLIENT_SECRET, grant_type: 'authorization_code', redirect_uri: redirect
