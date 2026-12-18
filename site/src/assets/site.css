@@ -14,6 +14,7 @@
   --rule:#dce4f0;
   --blue:#144fd7;
   --pale:#f4f8fe;
+  --site-header-height:64px;
   --display:Newsreader,Georgia,serif;
   --sans:DM,"DM fallback",Arial,sans-serif;
   --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
@@ -21,6 +22,7 @@
 *,*:before,*:after{box-sizing:border-box}
 body,h1,h2,h3,p,ul,ol,figure,fieldset{margin:0}
 html{scroll-behavior:smooth;scroll-padding-top:28px}
+html:has(.site-header){scroll-padding-top:calc(var(--site-header-height) + 28px)}
 body{font:400 17px/1.62 var(--sans);color:var(--text);background:#fff;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
 button{background:none;border:0;cursor:pointer;padding:0}
@@ -47,15 +49,15 @@ h2+p{margin-top:15px}
 .button-outline{background:white;color:var(--ink);border-color:#c6d0df;box-shadow:0 2px 3px #2448760b}
 .button-outline:hover{background:#f4f8ff;color:var(--blue);border-color:#96b2ed;box-shadow:none}
 .button svg,.demo svg:not(.plot){width:18px;height:18px;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
-.site-header{position:relative;background:#fff;border-bottom:1px solid #dfebf6;z-index:4}
+.site-header{position:sticky;top:0;min-height:var(--site-header-height);background:#fff;border-bottom:1px solid #dfebf6;z-index:4}
 .header-inner,.site-nav,.footer-bottom,.button-row,.demo-head,.pane-label,.check-progress{display:flex;align-items:center}
-.header-inner{min-height:63px;gap:30px}
+.header-inner{min-height:calc(var(--site-header-height) - 1px);gap:30px}
 .brand{font-size:24px;line-height:1.1;font-weight:750;letter-spacing:-.055em;color:#0e2143;gap:6px}
 .site-nav{flex:1;gap:clamp(18px,2.45vw,40px);margin-left:clamp(12px,4.75vw,80px)}
 .site-nav a{font-size:15px;color:#223552;font-weight:560;text-decoration:none}
 .site-nav a:hover,.site-nav a[aria-current]{color:var(--blue)}
 .site-nav .git-link{margin-left:auto;color:#10203e}
-.header-cta{font-size:15px;min-height:44px;padding-inline:17px}
+.header-cta{font-size:15px;min-height:44px;padding-inline:17px;white-space:nowrap}
 .mobile-menu{display:none}
 .menu-toggle:after{display:none}
 
@@ -224,7 +226,7 @@ input:not([hidden]),select{display:block;width:100%;min-height:49px;padding:10px
 .article-hero .lead{max-width:690px}
 .article-date{font-size:14px;color:#405270;margin-top:22px}
 .article-grid{display:grid;grid-template-columns:minmax(175px,240px) minmax(0,735px);justify-content:center;align-items:start;gap:7%;padding:75px 0 100px}
-.contents{position:sticky;top:36px;max-height:calc(100dvh - 72px);overflow:auto}
+.contents{position:sticky;top:calc(var(--site-header-height) + 16px);max-height:calc(100dvh - var(--site-header-height) - 32px);overflow:auto}
 .contents strong{display:block;font-size:16px;letter-spacing:-.02em;margin:0 0 15px}
 .contents a{display:block;font-size:15px;line-height:1.45;margin-left:1px;padding:8px 10px 8px 16px;color:var(--muted);text-decoration:none;border-left:2px solid var(--rule)}
 .contents a:hover,.contents a[aria-current]{color:var(--blue);border-left-color:var(--blue);background:#f5f8ff}
@@ -282,7 +284,7 @@ input:not([hidden]),select{display:block;width:100%;min-height:49px;padding:10px
   .menu-toggle span{background:var(--ink);width:22px;height:2px}
   .mobile-menu[open] .menu-toggle span:first-child{transform:translateY(3.5px) rotate(45deg)}
   .mobile-menu[open] .menu-toggle span:last-child{transform:translateY(-3.5px) rotate(-45deg)}
-  .mobile-menu .site-nav{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px;position:absolute;inset:100% 0 auto;margin:0;background:white;border:1px solid var(--rule);border-width:1px 0;box-shadow:0 10px 15px #0b326112;padding:12px 22px;z-index:4}
+  .mobile-menu .site-nav{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px;position:absolute;inset:100% 0 auto;max-height:calc(100dvh - var(--site-header-height));overflow-y:auto;margin:0;background:white;border:1px solid var(--rule);border-width:1px 0;box-shadow:0 10px 15px #0b326112;padding:12px 22px;z-index:4}
   .mobile-menu .site-nav a{display:flex;align-items:center;justify-content:flex-start;min-height:44px;padding:8px 5px;margin:0}
   .hero-copy h1,.article-hero h1{font-size:clamp(44px,5.7vw,55px);max-width:740px;margin-inline:auto}
   .hero-copy h1 span,.article-hero h1 span{display:block}

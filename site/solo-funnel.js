@@ -32,12 +32,16 @@ export function onExposure(button,seen){
     clearTimeout(timer)
     if(visible())timer=setTimeout(()=>{ if(visible())seen() },1000)
   }
+  // The sticky site navigation covers the top of the window on pricing.
+  // The writer has no such overlay. Exclude covered pixels in the ratio.
+  const header=document.querySelector?.('.site-header')
+  const top=header?Math.ceil(header.getBoundingClientRect().height):0
   const observer=new IntersectionObserver(entries=>{
     for(const entry of entries){
       inView=entry.isIntersecting && entry.intersectionRatio>=.5
       arm()
     }
-  },{threshold:[0,.5]})
+  },{threshold:[0,.5],rootMargin:'-'+top+'px 0px 0px 0px'})
   observer.observe(button)
   document.addEventListener('visibilitychange',arm)
   window.addEventListener('pageshow',arm)

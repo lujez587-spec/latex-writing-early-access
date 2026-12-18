@@ -167,7 +167,7 @@ function header(prefix, isArticle) {
     <div class="wrap header-inner">
       ${brand(prefix)}
       <nav class="site-nav" aria-label="Main">${navigation}</nav>
-      <a data-write class="button button-outline header-cta" href="/write/">Start Writing</a>
+      <a data-write class="button header-cta" href="/write/">Start Writing</a>
       <details class="mobile-menu">
         <summary class="menu-toggle" aria-label="Toggle navigation"><span></span><span></span></summary>
         <nav class="site-nav" aria-label="Main">${navigation}</nav>
