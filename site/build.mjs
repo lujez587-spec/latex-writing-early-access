@@ -355,7 +355,7 @@ const home = await page('index.html', './', homeUrl, {
   WAITLIST_DISABLED: form ? '' : 'disabled',
   WAITLIST_MESSAGE: form ? '' : 'Waitlist sign-ups will open once the form is connected.',
   WAITLIST_PRIVACY: nativeList
-    ? '<p class="privacy">We keep your email, plan, source and optional answers on Cloudflare to send beta updates or reply to your inquiry. <a href="mailto:hello@paperharbor.org">Contact us</a> to opt out or remove your request.</p>'
+    ? '<p class="privacy">We keep your email, plan, source and optional answers on Cloudflare to send beta updates or reply to your inquiry. <!--email_off--><a href="mailto:hello@paperharbor.org">Contact us</a><!--/email_off--> to opt out or remove your request.</p>'
     : form
     ? '<p class="privacy">By submitting, you agree to receive project updates or a reply to your inquiry. Formspree processes your email, plan and sign-up source. Reply to any update to opt out. <a href="https://formspree.io/legal/privacy-policy/">Formspree privacy policy</a></p>'
     : '',

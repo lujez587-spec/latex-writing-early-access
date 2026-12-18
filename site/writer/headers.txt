@@ -1,7 +1,7 @@
 /
-  Cache-Control: public, no-transform, max-age=0, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate
 /overleaf-alternatives/
-  Cache-Control: public, no-transform, max-age=0, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate
 /terms/
   Cache-Control: public, no-transform, max-age=0, must-revalidate
 /privacy/
