@@ -1,5 +1,6 @@
 import { member } from '../member.js'
 import { access, billingScope } from '../access.js'
+import { checkoutAttempt, flushPayments } from '../solo-metrics.js'
 import { checkoutReady, gateway, hostedLink, rawBody, reconcile, subscription } from '../pancake.js'
 
 const headers = {
@@ -11,7 +12,7 @@ const headers = {
 const fail = (status, error) => Response.json({ ok: false, error }, { status, headers })
 const ok = data => Response.json({ ok: true, ...data }, { headers })
 
-async function handle({ request, env }) {
+async function handle({ request, env, waitUntil }) {
   const get = request.method === 'GET'
   if (!get && request.method !== 'POST') return fail(405, 'invalid_input')
   const origin = request.headers.get('Origin')
@@ -84,6 +85,7 @@ async function handle({ request, env }) {
   if (!claimed) return fail(429, 'rate_limited')
   const client = gateway(env)
   const fresh = await reconcile(env, client, claimed, checkout)
+  if (waitUntil) waitUntil(flushPayments(env))
   if (action === 'refresh') return status()
   const confirmed = await member(request, env, { includeEmail: checkout })
   if (confirmed?.id !== user.id || !confirmed.emailVerified) return fail(401, 'unauthorized')
@@ -96,7 +98,8 @@ async function handle({ request, env }) {
       .bind(row.reference, fresh.revision).first()
     if (!reserved) return fail(409, 'checkout_pending')
   } else if (!fresh.managed) return fail(409, 'no_subscription')
-  const url = await hostedLink(env, client, fresh, checkout, confirmed.email)
+  const attempt = checkout ? await checkoutAttempt(env,request,row.reference,waitUntil) : undefined
+  const url = await hostedLink(env, client, fresh, checkout, confirmed.email, attempt)
   const current = await member(request, env)
   if (current?.id !== user.id || !current.emailVerified) return fail(401, 'unauthorized')
   return ok({ url })

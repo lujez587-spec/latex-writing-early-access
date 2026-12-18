@@ -1,12 +1,13 @@
 import { verifyWebhook } from '@waffo/pancake-ts'
 import { billingScope } from '../access.js'
-import { cents, gateway, rawBody, reconcile } from '../pancake.js'
+import { flushPayments, matchAttempt, recordReversal } from '../solo-metrics.js'
+import { cents, gateway, rawBody, reconcile, reversedOrder } from '../pancake.js'
 
 const reply = status => new Response(status === 200 ? 'OK' : 'Rejected', {
   status, headers: { 'Cache-Control': 'no-store' }
 })
 
-async function processEvent(env, scope, event) {
+async function processEvent(env, scope, event, waitUntil) {
   if (event?.mode !== env.WAFFO_MODE || event.storeId !== env.WAFFO_STORE_ID) return reply(403)
   const { eventId, eventType, data } = event
   if (typeof eventId !== 'string' || !eventId || typeof eventType !== 'string') return reply(400)
@@ -21,15 +22,26 @@ async function processEvent(env, scope, event) {
   ).bind(scope, reference).first()
   if (!row || (env.WAFFO_MODE === 'test' && row.user_id !== env.WAFFO_TEST_USER_ID)) return reply(200)
   if (data.merchantProvidedBuyerIdentity != null && data.merchantProvidedBuyerIdentity !== row.buyer) return reply(403)
-  const key = [reference, eventType, eventId]
-  if (await db.prepare('SELECT 1 FROM solo_events WHERE reference=? AND event_type=? AND event_id=?')
-    .bind(...key).first()) return reply(200)
-
-  // A signed reversal is sufficient to suspend that payment, even while the
-  // API is catching up. Other events can only trigger a signed read.
   const refund = eventType === 'refund.succeeded'
   const payment = data.paymentId
   if ((refund || chargeback) && (typeof payment !== 'string' || !payment)) return reply(400)
+  async function measure(){
+    if(env.WAFFO_MODE!=='prod')return
+    if(refund||chargeback)await recordReversal(env,row,event,reversedOrder)
+    else await matchAttempt(env,reference,event)
+    await flushPayments(env)
+  }
+  async function complete(){
+    if(waitUntil)waitUntil(measure())
+    else await measure()
+    return reply(200)
+  }
+  const key = [reference, eventType, eventId]
+  if (await db.prepare('SELECT 1 FROM solo_events WHERE reference=? AND event_type=? AND event_id=?')
+    .bind(...key).first()) return complete()
+
+  // A signed reversal is sufficient to suspend that payment, even while the
+  // API is catching up. Other events can only trigger a signed read.
   const receipt = db.prepare('INSERT OR IGNORE INTO solo_events(reference,event_type,event_id,held_payment) VALUES(?,?,?,?)')
     .bind(...key, chargeback ? payment : null)
   const charged = cents(data.originalChargedAmount ?? data.originalPayment?.total)
@@ -62,10 +74,10 @@ async function processEvent(env, scope, event) {
         (fresh.expires_at && Date.parse(data.currentPeriodEnd) > fresh.expires_at * 1000))) return reply(503)
     await receipt.run()
   }
-  return reply(200)
+  return complete()
 }
 
-export async function onRequest({ request, env }) {
+export async function onRequest({ request, env, waitUntil }) {
   if (request.method !== 'POST') return reply(405)
   const scope = billingScope(env)
   if (!scope || new URL(request.url).origin !== env.SITE_ORIGIN) return reply(503)
@@ -80,7 +92,7 @@ export async function onRequest({ request, env }) {
     return reply(401)
   }
   try {
-    return await processEvent(env, scope, event)
+    return await processEvent(env, scope, event, waitUntil)
   } catch {
     return reply(503)
   }

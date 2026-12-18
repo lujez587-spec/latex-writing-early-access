@@ -16,9 +16,10 @@ const heardFrom = {
   community: '社群', directory: '目录网站', friend: '朋友推荐', other: '其他',
 }
 const plans = {
-  'self-hosted': '自托管', 'hosted-free': '免费托管', solo: '个人托管 · $7/月',
+  'self-hosted': '自托管', 'hosted-free': '免费写作', solo: 'Solo 云备份 · $7/月',
   team: '团队托管 · $12/人/月', private: '私有部署',
 }
+const soloEntries = { pricing: '价格页', export: '首次导出后' }
 const devices = { desktop: '电脑', tablet: '平板', phone: '手机', other: '其他设备' }
 const entries = { homepage: '首页', guide: '选型指南', writer: '编辑器', other: '其他入口' }
 const modes = { blank: '空白论文', template: '使用模板', import: '导入项目', other: '其他方式' }
@@ -91,6 +92,7 @@ function rules(period) {
       plan: [Object.keys(plans), ['plan_click', 'paid_intent']],
       editor_mode: [Object.keys(modes), ['open_editor']],
       feedback: [Object.keys(feedback), ['feedback']],
+      solo_reach: [Object.keys(soloEntries), ['reached', 'clicked', 'opened']],
     },
     list: {
       account: [[summaryKey], ['registered']],
@@ -100,6 +102,7 @@ function rules(period) {
       intent_channel: [Object.keys(channels), ['confirmed']],
       intent_campaign: [['', ...campaigns], ['confirmed']],
       heard_from: [Object.keys(heardFrom), ['responses']],
+      solo_sales: [[...Object.keys(soloEntries), 'unknown'], ['paid', 'reversed', 'unmatched']],
     },
   }
 }
@@ -154,6 +157,38 @@ function table(headings, rows, noRows) {
   return `<div class="table-wrap"><table><thead><tr>${headings.map(heading => `<th scope="col">${heading}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(([label, ...values]) => `<tr><th scope="row">${escapeHtml(label)}</th>${values.map((value, index) =>
       `<td data-label="${headings[index + 1]}">${value}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+}
+
+function soloFunnel(event, list, live) {
+  const headings = ['入口', '触达浏览器', '点击浏览器', '取得收银台地址的浏览器', '点击率']
+  const rows = Object.entries(soloEntries).map(([source, label]) => {
+    const reached = event('solo_reach', source, 'reached')
+    const clicked = event('solo_reach', source, 'clicked')
+    const opened = event('solo_reach', source, 'opened')
+    const activity = [label, number(reached), number(clicked), number(opened), percent(clicked, reached)]
+    if (!live) return activity
+    const paid = list('solo_sales', source, 'paid')
+    const reversed = list('solo_sales', source, 'reversed')
+    return [...activity, number(paid), number(reversed), percent(paid, clicked)]
+  })
+  if (live) {
+    headings.push('首付账号', '后续全额退款或拒付', '点击到首付（约）')
+    rows.push(['未归因', '—', '—', '—', '—',
+      number(list('solo_sales', 'unknown', 'paid')), number(list('solo_sales', 'unknown', 'reversed')), '—'])
+  }
+  const pending=Object.keys(soloEntries).reduce((n,s)=>n+list('solo_sales',s,'unmatched'),0)
+  return `<section aria-labelledby="solo-title">
+    <h2 id="solo-title">Solo 两个入口的转化</h2>
+    <p class="muted">从 2026 年 12 月 18 日接入时起统计。之前的点击无法按入口拆分。</p>
+    ${table(headings, rows, '')}
+    ${live&&pending?`<p>本期有 ${number(pending)} 个已付款账号有明确入口，但 PVUV 尚未确认关联。核账时以本站记录和 Waffo 为准。</p>`:''}
+    <p>触达和点击按浏览器去重。首次付款按账号去重，续费不重复计入。</p>
+    <details><summary>统计口径和差异</summary>
+    <p>按钮可见至少一半并持续 1 秒，或直接点击，才计入触达。浏览器标识每 28 天更新。取得收银台地址表示系统已返回链接，不能确认用户已加载收银台。</p>
+    ${live ? `<p>优先按付款时间统计，缺少时间时用首次核实的 UTC 日期。后续全额退款或拒付单列在原记录下，未归因单列。点击到首付用本期首次付款账号数除以本期点击浏览器数，跨设备或跨期可能使该比率超过 100%。</p>`
+    : '<p class="muted">销售数据仅在生产分组显示。</p>'}
+    </details>
+  </section>`
 }
 
 function breakdown(get, group, labels, firstHeading) {
@@ -254,9 +289,12 @@ ${styles}
       ['进站会话', number(visits)],
       ['首次编辑 / 进站', fraction(total('first_edit'), visits)],
       ['新增编辑器账号', number(accounts)],
-      ['明确付费意向 · 去重人数', number(confirmed)],
+      cohort==='live'?['Solo 首次付款账号', number(['pricing','export','unknown'].reduce((n,s)=>n+list('solo_sales',s,'paid'),0))]:
+        ['明确付费意向 · 去重人数', number(confirmed)],
     ])}
   </section>
+
+  ${soloFunnel(event, list, cohort === 'live')}
 
   <section aria-labelledby="writing-title">
     <h2 id="writing-title">从进站到下载修改后的 PDF</h2>
@@ -287,7 +325,7 @@ ${styles}
 
   <section aria-labelledby="intent-title">
     <h2 id="intent-title">价格到明确付费意向</h2>
-    <p>访客须在同一会话中查看价格、点击某个方案，再明确确认该方案。个人托管 $7/月，团队托管 $12/人/月。下表按方案统计，同一会话可点击多个方案。</p>
+    <p>访客须在同一会话中查看价格、点击某个方案，再明确确认该方案。这里单独统计候补意向。直接购买 Solo 无须填写意向表，请在上方查看实际转化。</p>
     ${visits ? bars(paidSteps, visits) : empty('本期暂无访问样本，商业转化率暂不可计算。')}
     ${pricing ? table(['方案', '价格页后点击会话', '确认意向 / 点击'], planRows.map(({ label, clicks, intention }) =>
       [label, number(clicks), intention]), '') : empty('本期暂无价格页会话。')}
@@ -302,7 +340,7 @@ ${styles}
       ['提交私有部署咨询 / 进站', fraction(total('private_inquiry'), visits)],
       ['点击付款链接 / 进站', fraction(total('payment_link_click'), visits)],
     ])}
-    <p class="muted">付款链接指标统计点击。真实付款无接入数据。</p>
+    <p class="muted">本节按会话统计方案意向和付款链接点击。</p>
   </section>
 
   <section aria-labelledby="leads-title">

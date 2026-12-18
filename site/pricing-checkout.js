@@ -1,4 +1,5 @@
 import { checkoutUrl } from './writer/solo.js'
+import { continuePricing } from './solo-funnel.js'
 
 // Mount the same login dialog as the editor, without navigating away from pricing.
 function signIn(record, signal) {
@@ -40,11 +41,15 @@ function signIn(record, signal) {
   })
 }
 
-export function pricingCheckout(link,record,onAccount) {
+export function pricingCheckout(link,record,onAccount,funnel) {
+  funnel?.observe(link)
   const status = document.getElementById('solo-status')
   const label = link.firstChild
   const original = label.textContent
   let pending
+  link.addEventListener('auxclick',event=>{
+    if(event.isTrusted && event.button===1 && !pending)funnel?.click()
+  })
   function reset() {
     label.textContent = original
     link.removeAttribute('aria-busy')
@@ -55,9 +60,14 @@ export function pricingCheckout(link,record,onAccount) {
   // A direct visit, crawler, link preview or browser history restore must never
   // create a checkout session. Only this deliberate pricing click can do so.
   link.addEventListener('click',async event=>{
-    if(!event.isTrusted || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)return
+    if(!event.isTrusted || event.button || event.altKey)return
+    if(event.ctrlKey || event.metaKey || event.shiftKey){
+      if(!pending)funnel?.click()
+      return
+    }
     event.preventDefault()
     if(pending){event.stopPropagation();return}
+    const attribution=funnel?.click()
     pending=new AbortController()
     const {signal}=pending
     status.hidden=true
@@ -66,6 +76,7 @@ export function pricingCheckout(link,record,onAccount) {
     label.textContent='Checking account…'
     let leaving=false
     const go=url=>{
+      if(url===link.href)continuePricing(attribution)
       location.assign(url)
       leaving=true
       // Keep clicks disabled until pagehide, even on a slow gateway navigation.
@@ -93,8 +104,9 @@ export function pricingCheckout(link,record,onAccount) {
       if(signal.aborted)return
       if(!user.emailVerified){go(link.href);return}
       label.textContent='Opening checkout…'
-      const url=await checkoutUrl(user.id,signal)
+      const url=await checkoutUrl(user.id,signal,attribution)
       if(signal.aborted)return
+      funnel?.checkout()
       record('payment_link_click',{plan:'solo'})
       go(url)
     }catch(error){

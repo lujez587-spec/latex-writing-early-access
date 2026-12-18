@@ -20,8 +20,8 @@ const text=(id,value)=>setText(el(id),value)
 const label=(id,value)=>setText(el(id).querySelector('span'),value)
 const press=(buttons,active)=>buttons.forEach(b=>b.setAttribute('aria-pressed',String(active(b))))
 function notice(value=''){text('notice',value);show('notice',!!value)}
-const {record,passToPlans,enabled}=startJourney('writer',__PH_EVENTS__,qa)
-const feedback=setupFeedback(record,qa,enabled,exportOffer(__PH_SOLO__,qa,()=>account,record))
+const {record,passToPlans,enabled,solo}=startJourney('writer',__PH_EVENTS__,qa)
+const feedback=setupFeedback(record,qa,enabled,exportOffer(__PH_SOLO__,qa,()=>account,record,solo))
 for(const a of all('a[data-writer-plans]')){
   a.addEventListener('click',passToPlans)
   a.addEventListener('auxclick',e=>{if(e.button===1)passToPlans()})

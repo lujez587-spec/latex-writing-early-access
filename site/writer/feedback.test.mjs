@@ -16,7 +16,7 @@ function fixture(t, {enabled = true, qa = false, offer, local = new Map(), locks
         hidden: hideOnLoad.includes(id), textContent: '',
         dataset: {feedback: 'useful'}, classList: {toggle() {}},
         addEventListener: (type, callback) => events.set(type, callback),
-        click: () => events.get('click')(),
+        click: (isTrusted=true) => events.get('click')({isTrusted}),
         setAttribute: (key, value) => attributes.set(key, value),
         getAttribute: key => attributes.get(key),
         removeAttribute: key => attributes.delete(key),
@@ -117,6 +117,8 @@ test('checkout starts during the click, blocks duplicate clicks and handles fail
   }}})
   await f.feedback.afterDownload()
   const button = f.node('feedbackGetSolo')
+  await button.click(false)
+  assert.equal(calls, 0)
   const pending = button.click()
   assert.equal(calls, 1)
   assert.equal(button.getAttribute('aria-busy'), 'true')

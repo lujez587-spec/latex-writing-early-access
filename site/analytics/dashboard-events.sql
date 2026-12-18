@@ -155,7 +155,23 @@ SELECT 'feedback', value, 'feedback', COUNT(*)
 FROM actions
 WHERE step = 'feedback'
 GROUP BY value
+),
+solo_reach_counts AS (
+  SELECT source,
+    COUNT(DISTINCT visitor_hash) AS reached,
+    COUNT(DISTINCT visitor_hash) FILTER (WHERE clicked = 1) AS clicked,
+    COUNT(DISTINCT visitor_hash) FILTER (WHERE opened = 1) AS opened
+  FROM solo_reach
+  WHERE cohort = '{{COHORT}}' AND day BETWEEN '{{START}}' AND '{{END}}'
+    AND source IN ('pricing', 'export')
+  GROUP BY source
+),
+solo_funnel(group_type,label,metric,total) AS (
+  SELECT 'solo_reach', source, 'reached', reached FROM solo_reach_counts
+  UNION ALL SELECT 'solo_reach', source, 'clicked', clicked FROM solo_reach_counts
+  UNION ALL SELECT 'solo_reach', source, 'opened', opened FROM solo_reach_counts
 )
 SELECT * FROM aggregates
 UNION ALL SELECT * FROM selections
+UNION ALL SELECT * FROM solo_funnel
 ORDER BY group_type, label, metric;

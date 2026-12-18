@@ -206,7 +206,7 @@ export function cloudBackup({owner,user,qa,download,saved,library,refresh,folder
     text('cloudLead','')
     const opening=epoch
     const withBilling=billing&&user()?.emailVerified
-    const status=withBilling?billing.load(intent==='return'):Promise.resolve()
+    const status=withBilling?billing.load(intent==='return',intent==='start'):Promise.resolve()
     // Reconciliation can grant access. Read the vault after that response on return.
     if(intent==='return'){
       message()

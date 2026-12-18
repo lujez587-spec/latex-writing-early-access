@@ -116,7 +116,7 @@ const isPrivate = () => planField?.value === 'private';
 const soloLink = document.querySelector('a[data-price="solo"]');
 if (soloLink && form && soloLink.pathname === '/write/' && isTest) soloLink.href='#waitlist';
 if (soloLink && form && soloLink.pathname === '/write/' && !isTest) {
-  if (__PH_SELLING__ && location.origin==='https://paperharbor.org') pricingCheckout(soloLink,record,showAccount);
+  if (__PH_SELLING__ && location.origin==='https://paperharbor.org') pricingCheckout(soloLink,record,showAccount,journey.solo);
   const soloOption = planField.querySelector('option[value="solo"]');
   window.addEventListener('pageshow', async () => {
     try {

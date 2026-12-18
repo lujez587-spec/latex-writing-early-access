@@ -24,7 +24,7 @@ const charge = n => ({ id: 'PAY_' + n, status: 'succeeded', periodNumber: n, ref
 function setup(t) {
   const db = new DatabaseSync(':memory:')
   t.after(() => db.close())
-  for (const file of ['accounts','vault','subscription','subscription','waitlist']) {
+  for (const file of ['accounts','vault','subscription','subscription','waitlist','solo-payments']) {
     db.exec(readFileSync(new URL('./analytics/' + file + '.sql', import.meta.url), 'utf8'))
   }
   db.prepare("INSERT INTO account_users(id,cohort,email,salt,verifier) VALUES (?,'live','me@example.org',?,?)")
@@ -73,6 +73,10 @@ function setup(t) {
     const body = JSON.parse(init.body)
     const path = new URL(url).pathname
     calls.push({ path, body, headers: init.headers })
+    if (path==='/v1/sites/DCxjLczS/events') {
+      assert.equal(new URL(url).hostname,'api.pvuv.ai')
+      return Response.json(remote.report||{accepted:1,linked:1,duplicate:0,unlinked:0})
+    }
     if (path === '/v1/graphql') return Response.json({ data: remote })
     if (path === '/v1/actions/checkout/create-session') {
       return Response.json({ data: { checkoutUrl: 'https://pancake.waffo.ai/store/demo/checkout/demo' } })
@@ -89,7 +93,9 @@ function setup(t) {
         'Content-Type': 'application/json', 'X-PaperHarbor-Billing-Mode': env.WAFFO_MODE, ...headers },
       body: action ? JSON.stringify(typeof action === 'string' ? { action } : action) : undefined
     })
-    const result = await subscribe({ request, env })
+    const tasks=[]
+    const result = await subscribe({ request, env, waitUntil:job=>tasks.push(job) })
+    await Promise.all(tasks)
     assert.match(result.headers.get('Cache-Control'), /no-store/)
     return { status: result.status, ...await result.json() }
   }
@@ -112,10 +118,163 @@ function setup(t) {
     const sig = sign('RSA-SHA256', Buffer.from(ts + '.' + body), privateKey).toString('base64')
     const request = new Request(origin + '/api/waffo', { method: 'POST', body: body + (options.suffix || ''),
       headers: { 'X-Waffo-Signature': 't=' + ts + ',v1=' + sig } })
-    return (await webhook({ env, request })).status
+    const tasks=[]
+    const response=await webhook({ env, request, waitUntil:job=>tasks.push(job) })
+    await Promise.all(tasks)
+    return response.status
   }
   return { env, db, row, calls, call, unlock, activate, remote, notify }
 }
+
+function productionFixture(t){
+  // An ephemeral key, local SQLite and intercepted network calls only.
+  const f=setup(t)
+  process.env.WAFFO_WEBHOOK_PROD_PUBLIC_KEY=publicKey.export({format:'pem',type:'spki'})
+  t.after(()=>{delete process.env.WAFFO_WEBHOOK_PROD_PUBLIC_KEY})
+  Object.assign(f.env,{WAFFO_MODE:'prod',PVUV_SITE_ID:'DCxjLczS',PVUV_INGEST_TOKEN:'fixture'})
+  f.remote.store.storeWebhooks[0].testMode=false
+  f.remote.store.prodEnabled=true
+  const reports=()=>f.calls.filter(c=>c.path.endsWith('/events')).map(c=>c.body.events[0])
+  const ledger=()=>f.db.prepare('SELECT * FROM solo_first_payments').all()
+  async function start(source,extra={}){
+    const pv=crypto.randomUUID()
+    const result=await f.call('checkout',{'X-PaperHarbor-Entry':source,'X-PaperHarbor-Visit':pv,...extra})
+    assert.equal(result.status,200)
+    const session=f.calls.filter(c=>c.path.endsWith('/create-session')).at(-1)
+    assert(!JSON.stringify(session.body).includes(pv))
+    return {pv,attemptId:session.body.metadata?.attemptId}
+  }
+  const signEvent=(type,id,data={},extra={})=>f.notify(type,{id,data,event:{mode:'prod'},...extra})
+  return {...f,start,ledger,reports,signEvent}
+}
+
+for(const source of ['pricing','export'])test('Solo '+source+' attributes a signed first payment once, with no return page',async t=>{
+  const f=productionFixture(t)
+  const first=await f.start(source==='export'?'pricing':'export')
+  f.unlock()
+  f.db.exec('UPDATE solo_subscriptions SET checkout_until=0')
+  const {attemptId,pv}=await f.start(source)
+  assert(attemptId&&attemptId!==first.attemptId)
+  assert.deepEqual(f.ledger(),[])
+  const order=f.activate()
+  const kind='subscription.activated'
+  const data={orderMetadata:{attemptId},paymentId:undefined,currentPeriodStart:new Date(Date.now()-120000).toISOString()}
+  assert.equal(await f.signEvent(kind,'1',data,{suffix:' '}),401)
+  assert.deepEqual(f.ledger(),[])
+  assert.equal(await f.signEvent(kind,'1',data),200)
+  assert.equal(await f.signEvent(kind,'1',data),200)
+  assert.equal(f.ledger().length,1)
+  const [receipt]=f.ledger()
+  assert.equal(receipt.source,source)
+  assert.equal(receipt.paid_at,Math.floor(Date.parse(data.currentPeriodStart)/1000))
+  assert.equal(receipt.delivery,'linked')
+  assert.equal(f.reports().length,1)
+  const [e]=f.reports()
+  assert.equal(e.name,'solo_'+source+'_paid')
+  assert.equal(e.user_id,'ph-'+pv)
+  for(const privateValue of [owner,attemptId,f.row().buyer,f.row().reference,order.id,'PAY_1','@']){
+    assert(!JSON.stringify(e).includes(privateValue))
+  }
+  order.currentPeriodNumber=2
+  order.payments.push(charge(2))
+  assert.equal(await f.signEvent('subscription.renewed','2',{paymentId:'PAY_2'}),200)
+  assert.equal(await f.signEvent('refund.succeeded','partial',{refundedAmount:'2.99'}),200)
+  assert.equal(f.ledger()[0].reversed,0)
+  assert.equal(await f.signEvent('refund.succeeded','rest',{refundedAmount:'4.50'}),200)
+  assert.equal(f.ledger()[0].reversed,1)
+  assert.equal(f.row().payment_id,'PAY_2')
+  assert.equal(f.reports().length,1)
+})
+
+test('Refresh confirms a payer. Missing, invalid or unrelated signed metadata never guesses the source',async t=>{
+  const f=productionFixture(t)
+  const orderMetadata=await f.start('pricing')
+  f.activate()
+  f.unlock()
+  assert.equal((await f.call('refresh')).active,true)
+  for(const data of [{},{orderMetadata:{attemptId:crypto.randomUUID()}},
+    {orderId:'other',orderMetadata},{paymentId:'PAY_2',orderMetadata}]){
+    await f.signEvent('subscription.activated',crypto.randomUUID(),data)
+    assert.equal(f.ledger()[0].source,'unknown')
+    assert.equal(f.reports().length,0)
+  }
+  const paymentTimestamp=new Date(Date.now()-90000).toISOString()
+  await f.signEvent('subscription.payment_succeeded','payment',{orderMetadata,paymentTimestamp})
+  assert.equal(f.ledger()[0].paid_at,Math.floor(Date.parse(paymentTimestamp)/1000))
+  assert.equal(f.reports().length,1)
+})
+
+test('Reversal before activation verifies original canceled order, marks it reversed, never grants access',async t=>{
+  const f=productionFixture(t)
+  const {attemptId}=await f.start('export')
+  const order=f.activate()
+  order.status='canceled'
+  order.payments[0].refunds.push({status:'succeeded',pspAmountDetails:{currency:'USD',amount:'7.49'}})
+  const data={orderMetadata:{attemptId}}
+  for(const type of ['refund.succeeded','refund.succeeded','subscription.activated']){
+    assert.equal(await f.signEvent(type,'a',data),200)
+  }
+  assert.equal(f.ledger().length,1)
+  assert.equal(f.ledger()[0].reversed,1)
+  assert.equal(f.ledger()[0].source,'export')
+  assert.equal(f.reports().length,0)
+  assert.equal((await f.call()).active,false)
+})
+
+test('Opt-out, unknown entry, failures and renewals never produce a new attributed conversion',async t=>{
+  const f=productionFixture(t)
+  for(const args of [['pricing',{DNT:'1'}],['export',{'Sec-GPC':'1'}],['other']]){
+    assert.equal((await f.start(...args)).attemptId,undefined)
+    f.unlock()
+    f.db.exec('UPDATE solo_subscriptions SET checkout_until=0')
+  }
+  const order=f.activate()
+  order.currentPeriodNumber=2
+  order.payments.push(charge(2))
+  await f.signEvent('subscription.renewed','1',{paymentId:'PAY_2'})
+  assert.deepEqual(f.ledger(),[])
+  order.payments[0].status='failed'
+  await f.signEvent('subscription.recovered','2',{paymentId:'PAY_2'})
+  assert.equal(f.ledger()[0].source,'unknown')
+  assert.deepEqual(f.reports(),[])
+})
+
+test('A signed sandbox success is isolated from both production ledgers',async t=>{
+  const f=setup(t)
+  await f.call('checkout',{'X-PaperHarbor-Entry':'export','X-PaperHarbor-Visit':crypto.randomUUID()})
+  f.activate()
+  assert.equal(await f.notify('subscription.activated'),200)
+  assert.equal((await f.call()).active,true)
+  for(const table of ['solo_attempts','solo_first_payments']){
+    assert.equal(f.db.prepare('SELECT count(*) n FROM '+table).get().n,0)
+  }
+})
+
+test('Missing analytics tables leave checkout and paid access functional',async t=>{
+  const f=productionFixture(t)
+  f.db.exec('DROP TABLE solo_attempts; DROP TABLE solo_first_payments')
+  assert.equal((await f.start('export')).attemptId,undefined)
+  f.activate()
+  assert.equal(await f.signEvent('subscription.activated','1'),200)
+  assert.equal((await f.call()).active,true)
+  assert.deepEqual(f.reports(),[])
+})
+
+test('PVUV delivery failures do not change billing. Retry uses the same event ID',async t=>{
+  const f=productionFixture(t)
+  const {attemptId}=await f.start('export')
+  f.activate()
+  f.remote.report={accepted:0,rejected:[{index:0}]}
+  const send=()=>f.signEvent('subscription.activated','report',{orderMetadata:{attemptId}})
+  assert.equal(await send(),200)
+  assert.equal(f.ledger()[0].delivery,'failed')
+  assert.equal((await f.call()).active,true)
+  f.remote.report={accepted:1,unlinked:1}
+  assert.equal(await send(),200)
+  assert.equal(f.ledger()[0].delivery,'unlinked')
+  assert.equal(f.reports().length,2)
+  assert.equal(f.reports()[0].id,f.reports()[1].id)
+})
 
 test('The guest offer only exposes readiness, never sandbox access or account data', async t => {
   const {env,remote,calls}=setup(t)

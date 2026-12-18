@@ -1,8 +1,30 @@
 import {channels, validCampaign, plans, offers, uuid} from '../../growth-config.js'
+import {rawBody} from '../raw-body.js'
 
 const plain = new Set(['start_writing','chooser_view','import_attempt','import_error','import_preview','signup_view','signup_complete','login_complete',
   'editor_ready','first_edit','compile_error','pdf_ready','pdf_download','source_download','pricing_view'])
 const allowed = new Set(['session','seq','entry','device','channel','campaign','step','plan','value','test'])
+const digest = async value => {
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))
+  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
+}
+
+async function reach({env,data,url,reply}){
+  const {source,visitor,stage}=data
+  if(Object.keys(data).length!==3 || !uuid(visitor) || !['pricing','export'].includes(source) ||
+     !['view','click','checkout'].includes(stage) || env.WAFFO_MODE!=='prod')return reply(400)
+  const cohort=url.origin===env.SITE_ORIGIN && !url.searchParams.getAll('qa').includes('1')?'live':'test'
+  const hash=await digest('solo-v1/'+cohort+'/'+visitor)
+  // A rapid click also implies exposure. Simultaneous keepalive requests may
+  // arrive in reverse order and must never downgrade a recorded step.
+  await env.METRICS.prepare(
+    "INSERT INTO solo_reach(day,cohort,source,visitor_hash,clicked,opened) VALUES(date('now'),?,?,?,?,?) "+
+    "ON CONFLICT(day,cohort,source,visitor_hash) DO UPDATE SET clicked=MAX(clicked,excluded.clicked),"+
+    "opened=MAX(opened,excluded.opened)"
+  ).bind(cohort,source,hash,Number(stage!=='view'),Number(stage==='checkout')).run()
+  return reply(204)
+}
+
 function acceptable(data, env) {
   if (!data || typeof data !== 'object' || Array.isArray(data) ||
       Object.keys(data).some(k => !allowed.has(k))) return false
@@ -33,21 +55,29 @@ export async function onRequest({request,env,waitUntil}) {
   const url=new URL(request.url)
   if(request.headers.get('Origin') !== url.origin)return reply(403)
   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return reply(415)
-  const length=Number(request.headers.get('Content-Length'))
-  if(!Number.isInteger(length)||length<1||length>512)return reply(413)
-  const data=await request.json().catch(()=>null)
+  const body=await rawBody(request,512).catch(()=>null)
+  if(!body)return reply(413)
+  let data
+  try{data=JSON.parse(body)}catch{return reply(400)}
+  if(request.headers.get('DNT')==='1'||request.headers.get('Sec-GPC')==='1')return reply(204)
+  if(data?.source){
+    try{return await reach({env,data,url,reply})}catch{return reply(503)}
+  }
   if(!acceptable(data,env))return reply(400)
   const {session,seq,entry,device,channel,campaign,step,plan,value,test}=data
   const cohort=test || url.origin!==env.SITE_ORIGIN || url.searchParams.get('qa')==='1' ? 'test':'live'
   try{
-    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ph-v1/'+cohort+'/'+session))
-    const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
+    const hash=await digest('ph-v1/'+cohort+'/'+session)
     await env.METRICS.prepare(
       "INSERT INTO journey_events(day,cohort,session_hash,seq,entry,device,channel,campaign,step,plan,value) "+
       "VALUES(date('now'),?,?,?,?,?,?,?,?,?,?) ON CONFLICT(cohort,session_hash,step,plan) DO NOTHING"
     ).bind(cohort,hash,seq,entry,device,channel,campaign,step,plan,value).run()
     if(step==='visit' && waitUntil) {
       // Bound work per visit even after a long pause in traffic.
+      if(env.WAFFO_MODE==='prod')waitUntil(env.METRICS.prepare(
+        "DELETE FROM solo_reach WHERE (day,cohort,source,visitor_hash) IN "+
+        "(SELECT day,cohort,source,visitor_hash FROM solo_reach WHERE day < date('now','-34 days') LIMIT 250)"
+      ).run().catch(()=>{}))
       waitUntil(env.METRICS.prepare(
         "DELETE FROM journey_events WHERE (cohort,session_hash,step,plan) IN "+
         "(SELECT cohort,session_hash,step,plan FROM journey_events WHERE cohort IN ('live','test') "+

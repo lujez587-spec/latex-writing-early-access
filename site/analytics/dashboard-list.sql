@@ -52,8 +52,24 @@ UNION ALL
 SELECT 'intent_campaign', campaign, 'confirmed', COUNT(*) FROM intent WHERE first_intent = 1 GROUP BY campaign
 UNION ALL
 SELECT 'heard_from', heard_from, 'responses', COUNT(*) FROM source_answers WHERE first_answer = 1 GROUP BY heard_from
+),
+solo_payment_counts AS (
+  SELECT source, COUNT(*) AS paid,
+    COUNT(*) FILTER (WHERE reversed = 1) AS reversed,
+    COUNT(*) FILTER (WHERE reversed=0 AND delivery IN ('pending','failed','unlinked','skipped')) AS unmatched
+  FROM solo_first_payments
+  WHERE '{{COHORT}}' = 'live'
+    AND paid_at >= unixepoch('{{START}}') AND paid_at < unixepoch('{{END}}', '+1 day')
+    AND source IN ('pricing', 'export', 'unknown')
+  GROUP BY source
+),
+solo_sales(group_type,label,metric,total) AS (
+  SELECT 'solo_sales', source, 'paid', paid FROM solo_payment_counts
+  UNION ALL SELECT 'solo_sales', source, 'reversed', reversed FROM solo_payment_counts
+  UNION ALL SELECT 'solo_sales', source, 'unmatched', unmatched FROM solo_payment_counts
 )
 SELECT * FROM totals
 UNION ALL SELECT * FROM signups
 UNION ALL SELECT * FROM channels
+UNION ALL SELECT * FROM solo_sales
 ORDER BY group_type, label, metric;

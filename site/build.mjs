@@ -48,8 +48,9 @@ const faqs = [
   ...(process.env.CF_EVENTS==='1' ? [{
     question: 'What does PaperHarbor measure?',
     id: 'measurement',
-    answer: 'We count visits, editing steps, PDF results, plan choices and optional feedback. A random visit code expires after 30 minutes of inactivity. We clear our own step records older than 35 days as new visits arrive. ' +
-      (usePVUV ? 'PVUV.ai also receives page views and key actions with short-lived random IDs, device category and traffic source. It receives your IP address and browser information with each request. We set no PVUV tracking cookies. ' : '') +
+    answer: 'We count visits, edits, PDF results, plan choices and optional feedback. Visit codes expire after 30 minutes of inactivity. We clear activity older than 35 days on later visits. ' +
+      (selling ? 'A separate random browser code lasts up to 28 days to avoid counting repeat views of Solo. We also count first payments by upgrade entry. ' : '') +
+      (usePVUV ? 'PVUV.ai receives selected activity with short-lived random IDs, device category and traffic source. It sees your IP address and browser information. We set no PVUV tracking cookies. ' : '') +
       'We keep your paper, filename, email and compiler log out of these events. We skip them when you enable Do Not Track or Global Privacy Control. Contact requests are separate.',
   }] : []),
   {
@@ -159,7 +160,7 @@ function header(prefix, isArticle) {
         <a href="${home}#approach">Hosting</a>
         <a href="${home}#compare">Compare</a>
         <a href="${home}#pricing" data-pricing-nav="header">Pricing</a>
-        <a href="${article}"${isArticle ? ' aria-current="page"' : ''}>2026 guide</a>
+        <a href="${article}"${isArticle ? ' aria-current="page"' : ''}>LaTeX guide</a>
         <a href="${home}#faq">FAQ</a>
         <a href="/write/?login=1" class="git-link" data-write>Log in</a>`;
   return `<header class="site-header">
@@ -192,7 +193,7 @@ function footer(prefix) {
         <nav aria-label="Resources">
           <strong>Resources</strong>
           <a href="${prefix}#compare">Compare plans</a>
-          <a href="${prefix || './'}${articlePath}">2026 editor guide</a>
+          <a href="${prefix || './'}${articlePath}">LaTeX guide</a>
           <a href="${prefix}#faq">Common questions</a>
           <a href="/terms/">Terms of service</a>
           <a href="/privacy/">Privacy policy</a>
@@ -466,6 +467,7 @@ if (process.argv.includes('--pages')) {
     Object.assign(config.vars, { VAULT_ENABLED: '1', VAULT_MODE: vaultMode });
   }
   if (process.env.GOOGLE_ROLLOUT === 'preview') config.vars.GOOGLE_ROLLOUT = 'preview';
+  if (pvuv && selling) config.vars.PVUV_SITE_ID = pvuv.site;
   if (solo) Object.assign(config.vars, {
     WAFFO_MODE: solo.mode, WAFFO_STORE_ID: process.env.WAFFO_STORE_ID, WAFFO_PRODUCT_ID: process.env.WAFFO_PRODUCT_ID
   });

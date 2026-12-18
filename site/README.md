@@ -40,7 +40,9 @@ npm run funnel -- --out "$PWD/../../PaperHarbor-dashboard.html"
 npm run funnel -- --out "$PWD/../../PaperHarbor-QA.html" --test
 ```
 
-报表仅从 D1 提取分组汇总。启用收款后，真实付款需另行在 Waffo Pancake 核对。参见[推广和指标说明](../docs/first-users.zh-CN.md)。
+报表仅从 D1 提取分组汇总。使用新版报表前，在事件库 `METRICS` 应用 `analytics/solo-reach.sql`，在名单库 `LIST` 应用 `analytics/subscription.sql` 后再执行 `analytics/solo-payments.sql`。两份新增迁移都可重复执行，无须重建原表。正式首付与全额退款或拒付分列，收入以 Waffo 生产交易核账为准。参见[推广和指标说明](../docs/first-users.zh-CN.md)。
+
+[PVUV 漏斗](https://www.pvuv.ai/zh/site?id=DCxjLczS&period=7d#funnel) 的 04 和 05 分别对应价格卡和首次导出后的升级提示。公开站点 ID 在构建时通过 `PVUV_SITE_ID` 指定。仅在 Cloudflare Pages 正式环境使用加密 Secret `PVUV_INGEST_TOKEN`，权限限定为 PaperHarbor 单站服务端上报。不要把令牌写进 .env、前端或仓库。更换后重新部署。若省略令牌，本站仍记录已核实的首付。
 
 登录 Cloudflare 账户，在 D1 的 `paperharbor-waitlist` 看名单，`paperharbor-events` 看事件。也可以在已登录 Wrangler 的终端执行下列**只读汇总**。不要把邮箱导出到仓库、公开工单或分析工具。
 
@@ -70,7 +72,7 @@ npm run report
 
 ## Solo 订阅配置
 
-首页的 Free 直接进入浏览器写作，免费自托管单列说明。正式站的 Solo 按钮固定显示 Get Solo，点击进入 `/write/?solo=start`。尚未开放收款时，访客可选择免登录登记邮件通知。正式站通过 `/api/subscription?availability=1` 检查 Waffo 的门店收款权限 `prodEnabled`、正式回调、商品和 7 美元月价。结果最多缓存 60 秒，每次新建结账会话都会重新检查。未获批或检查失败时不新建结账会话，已有订阅仍可管理。生产密钥可在审核期间添加，写入 Pages Secrets 后须重新部署。商店获批后刷新页面即可，无需再次发布。
+首页的 Free 直接进入浏览器写作，免费自托管单列说明。正式站的 Solo 按钮固定显示 Get Solo，原页登录后直达收银台，未完成邮箱验证时转到 `/write/?solo=start` 继续。尚未开放收款时，访客可选择免登录登记邮件通知。正式站通过 `/api/subscription?availability=1` 检查 Waffo 的门店收款权限 `prodEnabled`、正式回调、商品和 7 美元月价。结果最多缓存 60 秒，每次新建结账会话都会重新检查。未获批或检查失败时不新建结账会话，已有订阅仍可管理。生产密钥可在审核期间添加，写入 Pages Secrets 后须重新部署。商店获批后刷新页面即可，无需再次发布。
 
 1. 在名单库 `LIST` 先应用 `analytics/accounts.sql` 和 `analytics/vault.sql`，再应用 `analytics/subscription.sql`。
 2. 正式构建设置 `SITE_URL=https://paperharbor.org`、`VAULT_MODE=invite`、私有 `VAULT_BUCKET`、`WAFFO_MODE=prod`、`WAFFO_STORE_ID` 和 `WAFFO_PRODUCT_ID`。由站主在 Pages Secrets 配置 `WAFFO_MERCHANT_ID` 和 `WAFFO_PRIVATE_KEY`，并在 Pancake 勾选确认、提交商户审核。正式收款须等密钥齐备且商户获批。

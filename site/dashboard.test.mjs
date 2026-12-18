@@ -20,15 +20,21 @@ const salt = '1'.repeat(32)
 const verifier = 'f'.repeat(64)
 const sessionHash = id => String(id).padStart(64, 'a')
 
-const schema = await Promise.all(['schema', 'waitlist', 'accounts'].map(name =>
-  readFile(new URL(`./analytics/${name}.sql`, import.meta.url), 'utf8')))
+async function loadSchema(names) {
+  const files = await Promise.all(names.map(name => readFile(new URL(`./analytics/${name}.sql`, import.meta.url), 'utf8')))
+  return files.join('\n')
+}
+
+const [eventSchema, listSchema] = await Promise.all([
+  loadSchema(['schema', 'solo-reach']),
+  loadSchema(['waitlist', 'accounts', 'subscription', 'solo-payments']),
+])
 
 function fixture(seed) {
   const events = new DatabaseSync(':memory:')
   const list = new DatabaseSync(':memory:')
-  events.exec(schema[0])
-  list.exec(schema[1])
-  list.exec(schema[2])
+  events.exec(eventSchema)
+  list.exec(listSchema)
   if (seed) seed(events, list)
   return { events, list }
 }
@@ -179,6 +185,68 @@ test('lead counts distinguish accounts, candidates, consultations, firm intent a
   list.close()
 })
 
+test('Solo compares browsers across days and accounts by first-payment date, with separate test and unassigned rows', async t => {
+  const { events, list } = fixture()
+  t.after(() => {
+    events.close()
+    list.close()
+  })
+  const activity = events.prepare('INSERT INTO solo_reach(day,cohort,source,visitor_hash,clicked,opened) VALUES(?,?,?,?,?,?)')
+  activity.run(firstDay, 'live', 'pricing', sessionHash(11), 1, 0)
+  activity.run(current, 'live', 'pricing', sessionHash(11), 1, 1)
+  activity.run(current, 'live', 'pricing', sessionHash(12), 0, 0)
+  activity.run(current, 'live', 'export', sessionHash(11), 1, 1)
+  activity.run(old, 'live', 'export', sessionHash(13), 1, 1)
+  activity.run(future, 'live', 'export', sessionHash(14), 1, 1)
+  activity.run(current, 'test', 'pricing', sessionHash(12), 1, 0)
+
+  const user = list.prepare("INSERT INTO account_users(id,cohort,email,salt,verifier) VALUES(?,'live',?,?,?)")
+  const subscription = list.prepare("INSERT INTO solo_subscriptions(scope,user_id,buyer,reference) VALUES('prod',?,?,?)")
+  const payment = list.prepare(`
+    INSERT INTO solo_first_payments(reference,payment_id,order_id,paid_at,source,reversed)
+    VALUES(?,?,?,unixepoch(?),?,?)
+  `)
+  function firstPayment(id, date, source, reversed) {
+    const owner = `solo-private-user-${id}`
+    const reference = `solo-private-reference-${id}`
+    user.run(owner, `solo-${id}@example.invalid`, salt, verifier)
+    subscription.run(owner, `solo-private-buyer-${id}`, reference)
+    payment.run(reference, `solo-private-payment-${id}`, `solo-private-order-${id}`, date, source, reversed)
+  }
+  firstPayment(1, firstDay + ' 00:00:00', 'pricing', 1)
+  firstPayment(2, current + ' 08:00:00', 'pricing', 0)
+  firstPayment(3, current + ' 08:00:00', 'unknown', 1)
+  firstPayment(4, old + ' 23:59:59', 'pricing', 1)
+  firstPayment(5, future + ' 00:00:00', 'export', 1)
+
+  const live = await query(events, list)
+  const qa = await query(events, list, 'test')
+  const liveEvents = readReportRows('events', live.eventRows, period)
+  const qaEvents = readReportRows('events', qa.eventRows, period)
+  const liveList = readReportRows('list', live.listRows, period)
+  const activityMetrics = ['reached', 'clicked', 'opened']
+  assert.deepEqual(activityMetrics.map(metric => liveEvents('solo_reach', 'pricing', metric)), [2, 1, 1])
+  assert.deepEqual(activityMetrics.map(metric => liveEvents('solo_reach', 'export', metric)), [1, 1, 1])
+  assert.deepEqual(activityMetrics.map(metric => qaEvents('solo_reach', 'pricing', metric)), [1, 1, 0])
+  assert.deepEqual(activityMetrics.map(metric => qaEvents('solo_reach', 'export', metric)), [0, 0, 0])
+  const paymentMetrics = ['paid', 'reversed']
+  assert.deepEqual(paymentMetrics.map(metric => liveList('solo_sales', 'pricing', metric)), [2, 1])
+  assert.deepEqual(paymentMetrics.map(metric => liveList('solo_sales', 'export', metric)), [0, 0])
+  assert.deepEqual(paymentMetrics.map(metric => liveList('solo_sales', 'unknown', metric)), [1, 1])
+  assert.ok(!qa.listRows.some(row => row.group_type === 'solo_sales'))
+
+  const liveReport = renderDashboard(live)
+  const qaReport = renderDashboard(qa)
+  assert.match(liveReport, /价格页<\/th><td data-label="触达浏览器">2<\/td>.*点击率">50%<\/td>.*点击到首付（约）">200%<\/td>/)
+  assert.match(liveReport, /未归因<\/th>.*点击率">—<\/td>.*首付账号">1<\/td>.*后续全额退款或拒付">1<\/td>/)
+  assert.match(qaReport, /价格页<\/th><td data-label="触达浏览器">1<\/td>.*取得收银台地址的浏览器">0<\/td>/)
+  assert.doesNotMatch(qaReport, /首付账号|未归因|点击到首付/)
+  for (const output of [JSON.stringify(live.eventRows), JSON.stringify(live.listRows), liveReport, qaReport]) {
+    assert.doesNotMatch(output, /solo-private-|@example\.invalid/)
+    assert.ok(!output.includes(sessionHash(11)))
+  }
+})
+
 test('rendered reports use only anonymous aggregates, validate returned dimensions and keep test isolated', async () => {
   const { events, list } = fixture(seed)
   const live = await query(events, list)
@@ -195,7 +263,7 @@ test('rendered reports use only anonymous aggregates, validate returned dimensio
   assert.match(liveReport, /之后确认付费意向 \/ 生成 PDF<\/dt><dd>1 \/ 1 · 100%/)
   assert.match(liveReport, /付费意向名单 · 自动记录/)
   assert.match(liveReport, /用户主动回答的来源/)
-  assert.match(liveReport, /真实付款无接入数据/)
+  assert.match(liveReport, /Solo 两个入口的转化/)
   assert.match(liveReport, /选择文件 1 · 成功预览 PDF 1 · 导入或首次预览失败 1/)
   assert.match(qaReport, /测试分组.*2026-11-18 至 2026-12-15/)
   assert.match(qaReport, /门 A 按生产分组判断/)
@@ -219,6 +287,7 @@ test('an empty D1 response displays zero counts and no-sample states without fak
   assert.match(report, /本期暂无明确付费意向名单/)
   assert.match(report, /本期暂无自报来源/)
   assert.match(report, /0 \/ 0 · —/)
+  assert.match(report, /点击率">—<\/td>.*点击到首付（约）">—<\/td>/)
   assert.doesNotMatch(report, /NaN|Infinity|0 \/ 0 · 0%/)
   events.close()
   list.close()
@@ -238,8 +307,8 @@ test('Wrangler-compatible local stub verifies CLI database selection, test flag 
       assert(!sql.startsWith('-'));
       assert.match(sql, /cohort = 'test'/);
       const db = new DatabaseSync(':memory:');
-      if (database === 'paperharbor-events') db.exec(${JSON.stringify(schema[0])});
-      else if (database === 'paperharbor-waitlist') db.exec(${JSON.stringify(schema[1] + schema[2])});
+      if (database === 'paperharbor-events') db.exec(${JSON.stringify(eventSchema)});
+      else if (database === 'paperharbor-waitlist') db.exec(${JSON.stringify(listSchema)});
       else process.exit(1);
       console.log(JSON.stringify([{ success: true, results: db.prepare(sql).all() }]));
       db.close();

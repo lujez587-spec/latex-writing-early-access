@@ -1,5 +1,6 @@
 import {channels,validCampaign,uuid} from './growth-config.js'
 import {reporter} from './pvuv.js'
+import {soloFunnel} from './solo-funnel.js'
 
 // Discard raw input here. Even a mistakenly tagged URL never becomes an analytics field.
 export function attribution(params, referrer, origin) {
@@ -131,5 +132,8 @@ export function startJourney(entry,configured,test){
     }catch{}
   }
   void record('visit')
-  return {enabled:true,record,fields,passToPlans,readGuide:()=>report(current(),'article_read')}
+  const solo= !test && location.origin==='https://paperharbor.org' &&
+    !params.getAll('qa').includes('1') && ['homepage','writer'].includes(entry)
+    ? soloFunnel(entry==='homepage'?'pricing':'export',current,report,persist,allowsMetrics) : undefined
+  return {enabled:true,record,fields,passToPlans,solo,readGuide:()=>report(current(),'article_read')}
 }

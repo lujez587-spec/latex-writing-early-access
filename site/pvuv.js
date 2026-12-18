@@ -8,14 +8,22 @@ const actions = new Set(['pageview','start_writing','chooser_view','import_attem
   'import_preview','open_editor','signup_view','signup_complete','login_complete','editor_ready',
   'first_edit','compile_error','pdf_ready','pdf_download','source_download','pricing_view',
   'plan_click','paid_plan_click','paid_intent','waitlist_submit','private_inquiry',
-  'payment_link_click','article_read'])
+  'payment_link_click','article_read',
+  'solo_pricing_view','solo_pricing_click','solo_pricing_checkout',
+  'solo_export_view','solo_export_click','solo_export_checkout'])
 const commercial = new Set(['plan_click','paid_plan_click','paid_intent','waitlist_submit','private_inquiry','payment_link_click'])
 
 export function eventFor(config, page, input) {
-  const {step,plan,method,channel,campaign,device,visitor,session} = input
+  const {step,plan,method,channel,campaign,device,visitor,session,alias} = input
   if (!Object.hasOwn(pages,page) || !actions.has(step) || !uuid(visitor) || !uuid(session) ||
       !channels.has(channel) || !validCampaign(campaign) || !['phone','tablet','desktop'].includes(device)) return
   const props={channel,device}
+  const solo=step.startsWith('solo_')
+  if (solo) {
+    const placement=step.split('_')[1]
+    if (!uuid(alias) || !config.checkout.includes('solo') || page!==(placement==='pricing'?'homepage':'writer')) return
+    Object.assign(props,{plan:'solo',placement})
+  }
   if (campaign) props.campaign=campaign
   if (step==='open_editor') {
     if (!['blank','import','template'].includes(method)) return
@@ -33,6 +41,8 @@ export function eventFor(config, page, input) {
   if (channel!=='direct') url.searchParams.set('utm_source',channel)
   if (campaign) url.searchParams.set('utm_campaign',campaign)
   return {s:config.site,e:step,u:url.href,vid:'cl-'+visitor,sid:session,cl:1,
+    // Ephemeral alias for server-side attribution, never an account ID.
+    ...(solo?{uid:'ph-'+alias}:{}),
     p:props,ts:Date.now(),ceid:crypto.randomUUID().replaceAll('-','')}
 }
 
@@ -78,7 +88,8 @@ export function reporter(page,test,config) {
         send({...base,step:'pageview'})
       }
       if (!actions.has(step) || step==='pageview') return
-      send({...base,step,plan,method})
+      if(step.startsWith('solo_')&&!uuid(state.pvAlias))state.pvAlias=crypto.randomUUID()
+      send({...base,step,plan,method,alias:state.pvAlias})
       if (step==='plan_click' && ['solo','team'].includes(plan)) send({...base,step:'paid_plan_click',plan})
     } catch {}
   }

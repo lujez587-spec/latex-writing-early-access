@@ -1,3 +1,4 @@
+import {resumePricing,resumedCheckout} from '../solo-funnel.js'
 const provider='https://pancake.waffo.ai'
 export function enabledSolo(config,origin,qa){
   return !!config&&!qa&&origin==='https://paperharbor.org'&&config.origin===origin&&['test','prod'].includes(config.mode)
@@ -7,10 +8,15 @@ export function paymentUrl(value){
   if(url.protocol!=='https:'||url.origin!==provider||url.username||url.password)throw Error('unavailable')
   return url.href
 }
-export async function subscription(owner,action,signal,mode){
+export async function subscription(owner,action,signal,mode,attribution){
   const timeout=AbortSignal.timeout(25000)
   const headers={'X-PaperHarbor-Owner':owner}
   if(action==='checkout')headers['X-PaperHarbor-Billing-Mode']=mode
+  if(action==='checkout' && mode==='prod' && attribution &&
+    navigator.doNotTrack!=='1' && navigator.globalPrivacyControl!==true){
+    headers['X-PaperHarbor-Entry']=attribution.source
+    if(attribution.pv)headers['X-PaperHarbor-Visit']=attribution.pv
+  }
   if(action)headers['Content-Type']='application/json'
   const res=await fetch('/api/subscription',{method:action?'POST':'GET',headers,
     body:action?JSON.stringify({action}):undefined,credentials:'same-origin',redirect:'error',
@@ -30,13 +36,14 @@ const errors={
   no_subscription:'No managed subscription was found. Check your status below.'
 }
 // Only run after a purchase CTA. Visiting an editor URL never creates a session.
-export async function checkoutUrl(id, signal){
-  const data=await subscription(id,'checkout',signal,'prod')
+export async function checkoutUrl(id, signal, attribution){
+  const data=await subscription(id,'checkout',signal,'prod',attribution)
   return paymentUrl(data.url)
 }
-export function exportOffer(config,qa,user,record){
+export function exportOffer(config,qa,user,record,funnel){
   if(!enabledSolo(config,location.origin,qa)||config.mode!=='prod')return
   return {
+    observe:funnel?.observe,
     async eligible(){
       const current=user()
       if(!current?.emailVerified)return false
@@ -45,6 +52,7 @@ export function exportOffer(config,qa,user,record){
         info.managed===false&&Number.isFinite(info.checkoutUntil)&&info.checkoutUntil<=Date.now()/1000
     },
     async checkout(){
+      const attribution=funnel?.click()
       const current=user()
       if(!current?.emailVerified)return false
       const tab=window.open('about:blank','_blank')
@@ -54,8 +62,9 @@ export function exportOffer(config,qa,user,record){
         tab.document.title='PaperHarbor Solo'
         tab.document.body.textContent='Opening secure checkout…'
         record('plan_click',{plan:'solo'})
-        const url=await checkoutUrl(current.id)
+        const url=await checkoutUrl(current.id,undefined,attribution)
         if(tab.closed||user()?.id!==current.id){tab.close();return false}
+        funnel?.checkout()
         tab.location.replace(url)
         record('payment_link_click',{plan:'solo'})
         return true
@@ -67,7 +76,7 @@ const el=id=>document.getElementById(id)
 export function soloBilling({config,owner,record,changed}){
   const panel=el('soloPanel'),action=el('soloAction'),refresh=el('soloRefresh'),link=el('soloLink')
   const notify=el('soloNotify')
-  let state,loadedFor,revision=0,busy=false,session,waiting,checkTimer,expiryTimer,checkAfter=0
+  let state,loadedFor,fromPricing,revision=0,busy=false,session,waiting,checkTimer,expiryTimer,checkAfter=0
   const valid=(ticket,id)=>revision===ticket&&owner()===id&&el('cloud').open
   function say(value,error=false){
     const message=el('soloMessage')
@@ -94,7 +103,7 @@ export function soloBilling({config,owner,record,changed}){
     revision++
     session?.abort()
     stopWatching()
-    state=loadedFor=undefined
+    state=loadedFor=fromPricing=undefined
     checkAfter=0
     disabled(false)
     panel.hidden=el('soloTest').hidden=action.hidden=refresh.hidden=notify.hidden=true
@@ -190,8 +199,9 @@ export function soloBilling({config,owner,record,changed}){
       return false
     }finally{if(valid(ticket,id))disabled(false)}
   }
-  function load(returning=false){
+  function load(returning=false,starting=false){
     reset()
+    if(starting && config.mode==='prod')fromPricing=resumePricing()
     loadedFor=owner()
     if(!loadedFor)return
     session=new AbortController()
@@ -231,9 +241,10 @@ export function soloBilling({config,owner,record,changed}){
       tab=window.open('about:blank','_blank')
       if(tab){tab.opener=null;tab.document.title='PaperHarbor';tab.document.body.textContent=el('soloMessage').textContent}
       checkAfter=Date.now()+5000
-      const data=await subscription(id,kind,session.signal,config.mode)
+      const data=await subscription(id,kind,session.signal,config.mode,fromPricing)
       if(!valid(ticket,id)){tab?.close();return}
       const href=paymentUrl(data.url)
+      if(kind==='checkout'&&fromPricing)resumedCheckout()
       if(!tab||tab.closed){
         link.href=href
         link.textContent=kind==='portal'?'Open subscription management':'Open secure checkout'

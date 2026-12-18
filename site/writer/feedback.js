@@ -26,6 +26,7 @@ export function setupFeedback(record, qa, enabled = true, offer) {
   const plans = panel.querySelector('.feedbackPlans')
   const upgradePanel = document.getElementById('feedbackUpgrade')
   const getSolo = document.getElementById('feedbackGetSolo')
+  upgrade?.observe?.(getSolo)
   const upgradeStatus = document.getElementById('feedbackUpgradeStatus')
   const account = document.getElementById('user')
   const download = document.getElementById('downloadPDF')
@@ -108,8 +109,8 @@ export function setupFeedback(record, qa, enabled = true, offer) {
   panel.addEventListener('keydown', event => {
     if (event.key === 'Escape') closePanel()
   })
-  getSolo.addEventListener('click', async () => {
-    if (!upgrade || panel.hidden || upgradePanel.hidden || getSolo.hidden || checkoutPending) return
+  getSolo.addEventListener('click', async event => {
+    if (!event.isTrusted || !upgrade || panel.hidden || upgradePanel.hidden || getSolo.hidden || checkoutPending) return
     const ticket = revision
     checkoutPending = true
     getSolo.setAttribute('aria-busy', 'true')
